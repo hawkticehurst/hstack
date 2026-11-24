@@ -59,3 +59,9 @@ Use the harness's question tool when one exists: `ask_user` in Copilot CLI, `vsc
 ## Model and harness names
 
 When a skill asks you to name the model or harness (for example in a comment attribution), use the names the harness reports. If it reports none, name the harness only. Never guess a model name.
+
+## Repo-local skills and instructions
+
+Store repository-specific skills in `.agents/skills/` as the canonical path. If Claude Code also needs them, point a `.claude/skills` symlink at `../.agents/skills` so the skill files live in one place.
+
+When a repository's canonical instructions live in `AGENTS.md`, add a one-line `CLAUDE.md` containing `@AGENTS.md` so Claude Code loads them automatically without duplicating rules.

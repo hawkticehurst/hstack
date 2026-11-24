@@ -119,13 +119,13 @@ Launch one general-purpose agent with [reviewers/verifier.md](reviewers/verifier
 
 ## 6. Record the result
 
-After the last edit, write the ledger as a JSON array to a temporary file outside the repository. Each entry has `id`, `reviewer` (comma-separated reviewer names for merged findings), `severity`, `outcome` (`fixed`, `open`, `declined`, or `rejected`), `title`, and `reason`. Then run:
+After the last edit, write the ledger as a JSON array to a temporary file outside the repository. Each entry has `id`, `reviewer` (comma-separated reviewer names for merged findings), `severity`, `outcome` (`fixed`, `open`, `declined`, `rejected`, or `preexisting` for out-of-scope issues that predate the change), `title`, `reason`, and optional `class` (a short kebab-case smell name such as `boundary-leak` or `uncleaned-timer`) and `path` fields. Then run:
 
 ```
 <preflight-state> save --verdict <ready|fix|rethink> --mode <quick|standard|deep> --rounds <n> --findings <ledger path>
 ```
 
-The verdict is `ready` only when no `blocker` or `should` remains open. In `report` mode, still save the record, so a clean `ready` result counts for the cpr skill. The record goes stale as soon as the change is edited, so save it last.
+The verdict is `ready` only when no `blocker` or `should` remains open. In `report` mode, still save the record, so a clean `ready` result counts for the cpr skill. Run `<preflight-state> classes --min 2` to surface recurring `class` slugs across reviews in `preflight-history.jsonl`. The record goes stale as soon as the change is edited, so save it last.
 
 ## 7. Report
 

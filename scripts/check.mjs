@@ -94,19 +94,29 @@ function walk(dir, predicate, out = []) {
 	return out;
 }
 
+const MAX_SKILL_LINES = 200;
+const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
 const skillDirs = readdirSync(SKILLS).map(name => join(SKILLS, name)).filter(path => statSync(path).isDirectory());
 for (const dir of skillDirs) {
+	const name = basename(dir);
+	if (!readme.includes(`(skills/${name}/SKILL.md)`)) {
+		problems.push(`README.md: missing link to skills/${name}/SKILL.md`);
+	}
 	const skill = join(dir, 'SKILL.md');
 	if (!existsSync(skill)) {
 		problems.push(`${rel(dir)}: missing SKILL.md`);
 		continue;
 	}
-	const fields = frontmatter(readFileSync(skill, 'utf8'));
+	const text = readFileSync(skill, 'utf8');
+	const lineCount = text ? text.replace(/\n$/, '').split('\n').length : 0;
+	if (lineCount > MAX_SKILL_LINES) {
+		problems.push(`${rel(skill)}: ${lineCount} lines; the limit is ${MAX_SKILL_LINES}`);
+	}
+	const fields = frontmatter(text);
 	if (!fields) {
 		problems.push(`${rel(skill)}: missing or unterminated frontmatter`);
 		continue;
 	}
-	const name = basename(dir);
 	if (fields.name !== name) {
 		problems.push(`${rel(skill)}: name '${fields.name}' does not match folder '${name}'`);
 	}

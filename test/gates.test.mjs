@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addedFileHunk, parseDiff, scanGates } from '../skills/preflight/scripts/gates.mjs';
+import { addedFileHunk, gateKind, parseDiff, scanGates, TAGS } from '../skills/preflight/scripts/gates.mjs';
 
 const diff = (path, header, ...lines) => [`diff --git a/${path} b/${path}`, `--- a/${path}`, `+++ b/${path}`, header, ...lines].join('\n');
 const tagsFor = (text, commits) => {
@@ -75,4 +75,74 @@ test('flags shell bypasses in scripts and a multi-line empty catch', () => {
 	].join('\n'));
 	assert.deepEqual(tags['build/lint.sh'], ['RH-14']);
 	assert.deepEqual(tags['src/h.ts'], ['RH-16']);
+});
+
+test('classifies Vite, Oxlint, Rust, and vite-hooks files as config', () => {
+	for (const path of ['vite.config.ts', 'web/vite.config.mjs', 'vite.config.cjs', '.oxlintrc.json', 'oxlint.config.ts', 'Cargo.toml', 'crates/core/Cargo.toml', 'clippy.toml', 'deny.toml', 'rust-toolchain', 'rust-toolchain.toml', '.vite-hooks/pre-commit']) {
+		assert.equal(gateKind(path), 'config', path);
+	}
+	for (const path of ['src/vite.config.helper.ts', 'Cargo.lock', 'docs/clippy.toml.md', 'rust-toolchain.json', '.vite-hooks/nested/hook', 'vite.config.json']) {
+		assert.equal(gateKind(path), undefined, path);
+	}
+});
+
+test('flags Oxlint and Rust allow suppressions, but not lookalikes', () => {
+	const tags = tagsFor([
+		diff('src/a.ts', '@@ -1,1 +1,2 @@', ' a', '+// oxlint-disable-next-line no-unused-vars'),
+		diff('src/lib.rs', '@@ -1,1 +1,2 @@', ' a', '+#[allow(dead_code)]'),
+		diff('src/main.rs', '@@ -1,1 +1,2 @@', ' a', '+#![allow(clippy::unwrap_used)]'),
+		diff('src/ok.rs', '@@ -1,1 +1,3 @@', ' a', '+let allow = permissions.allow(user);', '+#[derive(Debug)]'),
+	].join('\n'));
+	assert.deepEqual(tags['src/a.ts'], ['RH-13']);
+	assert.deepEqual(tags['src/lib.rs'], ['RH-13']);
+	assert.deepEqual(tags['src/main.rs'], ['RH-13']);
+	assert.equal(tags['src/ok.rs'], undefined);
+});
+
+test('flags an added #[ignore] on a Rust integration test, with or without a reason', () => {
+	const tags = tagsFor([
+		diff('tests/api.rs', '@@ -1,2 +1,3 @@', ' #[test]', '+#[ignore]', ' fn saves() {}'),
+		diff('tests/db.rs', '@@ -1,2 +1,3 @@', ' #[test]', '+#[ignore = "flaky on CI"]', ' fn loads() {}'),
+		diff('tests/new.rs', '@@ -1,1 +1,3 @@', ' a', '+#[test]', '+fn added() { assert_eq!(1, 1); }'),
+	].join('\n'));
+	assert.deepEqual(tags['tests/api.rs'], ['RH-1']);
+	assert.deepEqual(tags['tests/db.rs'], ['RH-1']);
+	assert.equal(tags['tests/new.rs'], undefined);
+});
+
+test('flags shell bypasses in vite-hooks but not in ordinary config', () => {
+	const tags = tagsFor([
+		diff('.vite-hooks/pre-commit', '@@ -1,1 +1,1 @@', '-vp check', '+vp check || true'),
+		diff('Cargo.toml', '@@ -1,1 +1,2 @@', ' [package]', '+description = "never fails || true"'),
+	].join('\n'));
+	assert.deepEqual(tags['.vite-hooks/pre-commit'], ['RH-14']);
+	assert.equal(tags['Cargo.toml'], undefined);
+});
+
+test('flags relaxed lint rules and disabled type or strict checks in config paths', () => {
+	assert.equal(TAGS['RH-13c'], 'rule relaxed');
+	const tags = tagsFor([
+		diff('eslint.config.mjs', '@@ -1,1 +1,1 @@', "-\t'no-console': 'error',", "+\t'no-console': 'off',"),
+		diff('.oxlintrc.json', '@@ -1,1 +1,1 @@', '-    "no-debugger": "error"', '+    "no-debugger": "warn"'),
+		diff('Cargo.toml', '@@ -1,2 +1,3 @@', ' [lints.clippy]', '+unwrap_used = "allow"', ' pedantic = "warn"'),
+		diff('vite.config.ts', '@@ -1,1 +1,2 @@', ' export default {', '+\tlint: { typeCheck: false },'),
+		diff('tsconfig.json', '@@ -1,1 +1,1 @@', '-    "strict": true,', '+    "strict": false,'),
+	].join('\n'));
+	assert.deepEqual(tags['eslint.config.mjs'], ['RH-13c']);
+	assert.deepEqual(tags['.oxlintrc.json'], ['RH-13c']);
+	assert.deepEqual(tags['Cargo.toml'], ['RH-13c']);
+	assert.deepEqual(tags['vite.config.ts'], ['RH-13c']);
+	assert.deepEqual(tags['tsconfig.json'], ['RH-13c']);
+});
+
+test('does not tag tightened rules, removed relaxations, or relaxed-looking text outside config', () => {
+	const result = scanGates(parseDiff([
+		diff('eslint.config.mjs', '@@ -1,1 +1,1 @@', "-\t'no-console': 'off',", "+\t'no-console': 'error',"),
+		diff('tsconfig.json', '@@ -1,1 +1,1 @@', '-    "strict": false,', '+    "strict": true,'),
+		diff('vite.config.ts', '@@ -1,1 +1,2 @@', ' export default {', '+\tlint: { typeCheck: true, strictness: false },'),
+		diff('src/flags.ts', '@@ -1,1 +1,3 @@', ' a', "+const mode = { level: 'off', policy: 'allow' };", '+const opts = { "strict": false, typeCheck: false };'),
+		diff('Cargo.toml', '@@ -1,1 +1,2 @@', ' [package]', '+version = "0.2.0"'),
+	].join('\n')));
+	assert.equal(result.tagged.length, 0);
+	assert.deepEqual(result.listed.map(l => l.path).sort(), ['Cargo.toml', 'eslint.config.mjs', 'tsconfig.json', 'vite.config.ts']);
 });

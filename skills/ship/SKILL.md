@@ -42,14 +42,15 @@ Add a `Ruling:` line for every decision you make on the user's behalf. Those lin
    - Reproduce the original failure, apply the fix, and watch the same reproduction pass.
    - Run the focused build, type check, and tests. Read the runner's summary: A run that selected zero tests proves nothing.
    - When the behavior has no test and the repository has a test setup, add one focused test. Prove it can fail: Revert the fix, watch the test go red, restore the fix.
-   - For UI and runtime behavior, run the product and look. Mocked tests do not prove the user experience works. In microsoft/vscode, use the repository's `validate-ui-scenario` skill when it exists. For visual changes, follow [comparison-screenshot](../comparison-screenshot/SKILL.md).
+   - For UI and runtime behavior, run the product and look. Mocked tests do not prove the user experience works. Check the repository's local skills (`.agents/skills/`, `.claude/skills/`, `.github/skills/`) for a `verify-*` skill (for example, `validate-ui-scenario` in microsoft/vscode). For visual changes, follow [comparison-screenshot](../comparison-screenshot/SKILL.md).
    - List every claim you will make in the report and the PR. Each one needs a check behind it, plus at least one check off the happy path.
 4. **Review.** Follow [preflight](../preflight/SKILL.md). Use `deep` when the user asked for it, or when the change touches security, persisted data, concurrency, or many subsystems. Continue only with `Ready for PR`.
-5. **Open the PR.** Follow [cpr](../cpr/SKILL.md). Its review gate will see the fresh preflight record. Create a draft only if the user said `draft`.
-6. **Babysit.** Follow [babysit](../babysit/SKILL.md) until its watcher reports ready, or only human approval remains. Prove each fix before you push it.
-7. **Hand off.** Leave the PR open and unmerged.
+5. **Verify live.** When the change touches UI or runtime behavior and the repository has a `verify-*` skill, dispatch a fresh subagent (never the implementer; see [parallel subagents](../../docs/harnesses.md#parallel-subagents)) to run it and save the verdict with `node <skill-dir>/../preflight/scripts/preflight-state.mjs save-verify --verdict <pass|pass-notes|fail> --skill <name> [--notes "<summary>"]`. Continue only on `pass` or `pass-notes`.
+6. **Open the PR.** Follow [cpr](../cpr/SKILL.md). Its review gate will see the fresh preflight record (and live-verification record, when applicable). Create a draft only if the user said `draft`.
+7. **Babysit.** Follow [babysit](../babysit/SKILL.md) until its watcher reports ready, or only human approval remains. Prove each fix before you push it.
+8. **Hand off.** Leave the PR open and unmerged.
 
-Keep working from step 1 to step 7. While the babysit watcher runs, its exit notification will wake you. End your turn only when the work is done or you are blocked.
+Keep working from step 1 to step 8. While the babysit watcher runs, its exit notification will wake you. End your turn only when the work is done or you are blocked.
 
 ## Asking the user
 

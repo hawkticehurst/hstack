@@ -34,7 +34,7 @@ Ways to get one, roughly in order:
 8. A differential run: The same input through the old and new version, or two configs.
 9. Last resort: A script that prompts the human for each manual step and captures the answer.
 
-**In microsoft/vscode,** list the repository's `.github/skills/` and drive the loop with the matching skill when one exists, for example `unit-tests` for a focused unit run, `validate-ui-scenario` for workbench UI behavior, `smoke-tests` or `flaky-smoke-tests` for smoke failures, and `fix-ci-failures` for a red build. Read the skill first. Do not assume names or flags from memory.
+**Check repo-local skills first:** List `.agents/skills/`, `.claude/skills/`, and `.github/skills/`, and drive the loop with a matching skill when one exists (for example, in microsoft/vscode: `unit-tests`, `validate-ui-scenario`, `smoke-tests`, `flaky-smoke-tests`, or `fix-ci-failures`). Read the skill first. Do not assume names or flags from memory.
 
 Run the command and paste it with its red output. Then tighten it: Narrow the scope and skip unrelated setup to make it faster, assert the specific symptom, and pin time, seeds, the file system, and the network.
 

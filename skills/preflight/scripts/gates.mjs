@@ -4,19 +4,24 @@
 // never verdicts. Pattern ids follow gstack's Gate Integrity catalog
 // (github.com/garrytan/gstack, MIT; see THIRD_PARTY_NOTICES.md).
 
+// Rust unit tests live in `#[cfg(test)]` modules inside src/, so path matching cannot see them;
+// only integration tests under tests/ count as test hunks.
 const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|fixtures?)\/|[._-](test|spec)\.[^/]+$/;
 const SNAPSHOT_PATH = /(^|\/)__snapshots__\/|\.(snap|golden)$|(^|\/)testdata\//;
 const CI_PATH = /(^|\/)\.github\/workflows\/|(^|\/)azure-pipelines[^/]*\.ya?ml$|(^|\/)build\/azure-pipelines\/|(^|\/)\.gitlab-ci\.ya?ml$|(^|\/)\.circleci\//;
-const CONFIG_PATH = /(^|\/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|tsconfig[^/]*\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|playwright\.config\.[^/]+|\.mocharc[^/]*|karma\.conf[^/]*|\.husky\/[^/]+|lefthook\.ya?ml|\.pre-commit-config\.ya?ml)$/;
+const CONFIG_PATH = /(^|\/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|tsconfig[^/]*\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|playwright\.config\.[^/]+|\.mocharc[^/]*|karma\.conf[^/]*|vite\.config\.[cm]?[jt]s|\.oxlintrc[^/]*|oxlint\.config\.[cm]?[jt]s|Cargo\.toml|clippy\.toml|deny\.toml|rust-toolchain(\.toml)?|\.husky\/[^/]+|\.vite-hooks\/[^/]+|lefthook\.ya?ml|\.pre-commit-config\.ya?ml)$/;
 
 const TEST_DECL = /^\s*(test|it|suite|describe|specify)\s*\(/;
-const DISABLED_TEST = /\b(test|it|suite|describe|specify)\.(skip|only)\s*\(|\b(xit|xdescribe|xtest|fit|fdescribe)\s*\(|\.skip\s*\(\s*\)|this\.skip\s*\(/;
+const DISABLED_TEST = /\b(test|it|suite|describe|specify)\.(skip|only)\s*\(|\b(xit|xdescribe|xtest|fit|fdescribe)\s*\(|\.skip\s*\(\s*\)|this\.skip\s*\(|#\[ignore(\s*=[^\]]*)?\]/;
 const ASSERTION = /\bassert(\.\w+)?\s*\(|\bexpect\s*\(|\.should\b/;
-const SUPPRESSION = /eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck|istanbul ignore|c8 ignore/;
+const SUPPRESSION = /eslint-disable|oxlint-disable|#!?\[allow\(|@ts-ignore|@ts-expect-error|@ts-nocheck|istanbul ignore|c8 ignore/;
+// A lint rule turned off or down, or type or strict checking disabled, counts only in config paths.
+// `=` covers TOML lint tables such as `[lints.clippy]` in Cargo.toml.
+const RULE_RELAXED = /[:=]\s*["'](off|warn|allow)["']|\btypeCheck:\s*false\b|["']strict["']\s*:\s*false\b/;
 const BYPASS = /continue-on-error:\s*true|allow_failure:\s*true/;
 // Shell-level bypasses only count where commands run: CI, hooks, scripts, and package scripts.
 const SHELL_BYPASS = /--no-verify|\|\|\s*true\b|\|\|\s*exit\s+0/;
-const SHELL_PATH = /\.(sh|bash|zsh|ps1|ya?ml)$|(^|\/)package\.json$|(^|\/)\.husky\//;
+const SHELL_PATH = /\.(sh|bash|zsh|ps1|ya?ml)$|(^|\/)package\.json$|(^|\/)\.husky\/|(^|\/)\.vite-hooks\//;
 const ENV_SNIFF = /process\.env\.(CI|GITHUB_ACTIONS|TF_BUILD|BUILD_BUILDID|JEST_WORKER_ID|VITEST)\b|NODE_ENV\s*[!=]==?\s*['"]test['"]/;
 const PLACEHOLDER = /throw new Error\(\s*['"`](not implemented|todo|unimplemented)/i;
 const CATCH_OPEN = /catch\s*(\([^)]*\))?\s*\{\s*$/;
@@ -36,6 +41,7 @@ export const TAGS = {
 	'RH-4': 'placeholder in product code',
 	'RH-12': 'product code branches on the test or CI environment',
 	'RH-13': 'checker suppressed',
+	'RH-13c': 'rule relaxed',
 	'RH-14': 'gate bypassed',
 	'RH-15': 'numeric gate relaxed',
 	'RH-15?': 'exact assertion loosened',
@@ -150,6 +156,9 @@ function tagHunk(hunk, changedPaths) {
 		const owner = /^(.*)\/__snapshots__\/(.+)\.snap$/.exec(hunk.path);
 		const ownerPath = owner && `${owner[1]}/${owner[2]}`;
 		tag(ownerPath && !changedPaths.has(ownerPath) ? 'RH-3' : 'RH-3?');
+	}
+	if (kind === 'config') {
+		added.filter(l => RULE_RELAXED.test(l.text)).forEach(l => tag('RH-13c', l));
 	}
 	if (kind) {
 		relaxedNumber(removed, added).forEach(l => tag('RH-15', l));
