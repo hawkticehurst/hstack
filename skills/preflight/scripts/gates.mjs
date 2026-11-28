@@ -4,23 +4,33 @@
 // never verdicts. Pattern ids follow gstack's Gate Integrity catalog
 // (github.com/garrytan/gstack, MIT; see THIRD_PARTY_NOTICES.md).
 
-// Rust unit tests live in `#[cfg(test)]` modules inside src/, so path matching cannot see them;
-// only integration tests under tests/ count as test hunks.
-const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|fixtures?)\/|[._-](test|spec)\.[^/]+$/;
+// Rust unit tests live in `#[cfg(test)]` modules inside src/; path matching sees tests/,
+// and tagHunk also checks #[ignore] and removed #[test] attributes in any .rs file.
+const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|fixtures?)\/|[._-](test|spec)\.[^/]+$|\.tst\.ts$/;
 const SNAPSHOT_PATH = /(^|\/)__snapshots__\/|\.(snap|golden)$|(^|\/)testdata\//;
 const CI_PATH = /(^|\/)\.github\/workflows\/|(^|\/)azure-pipelines[^/]*\.ya?ml$|(^|\/)build\/azure-pipelines\/|(^|\/)\.gitlab-ci\.ya?ml$|(^|\/)\.circleci\//;
-const CONFIG_PATH = /(^|\/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|tsconfig[^/]*\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|playwright\.config\.[^/]+|\.mocharc[^/]*|karma\.conf[^/]*|vite\.config\.[cm]?[jt]s|metro\.config\.[cm]?[jt]s|tstyche\.json|\.oxlintrc[^/]*|oxlint\.config\.[cm]?[jt]s|Cargo\.toml|clippy\.toml|deny\.toml|rust-toolchain(\.toml)?|\.husky\/[^/]+|\.vite-hooks\/[^/]+|lefthook\.ya?ml|\.pre-commit-config\.ya?ml)$/;
+const CONFIG_PATH = /(^|\/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|tsconfig[^/]*\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|playwright\.config\.[^/]+|\.mocharc[^/]*|karma\.conf[^/]*|vite\.config\.[cm]?[jt]s|metro\.config\.[cm]?[jt]s|tstyche(\.config)?\.json|\.oxlintrc[^/]*|oxlint\.config\.[cm]?[jt]s|Cargo\.toml|\.cargo\/config\.toml|clippy\.toml|deny\.toml|rust-toolchain(\.toml)?|\.husky\/[^/]+|\.vite-hooks\/[^/]+|lefthook\.ya?ml|\.pre-commit-config\.ya?ml)$/;
+const LINT_CONFIG_PATH = /(^|\/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|\.oxlintrc[^/]*|oxlint\.config\.[cm]?[jt]s)$/;
+const TSCONFIG_PATH = /(^|\/)tsconfig[^/]*\.json$/;
+const VITE_CONFIG_PATH = /(^|\/)vite\.config\.[cm]?[jt]s$/;
+const CARGO_TOML_PATH = /(^|\/)Cargo\.toml$/;
+const PROSE_PATH = /\.(md|mdx|txt|rst)$/i;
+const RUST_PATH = /\.rs$/;
 
 const TEST_DECL = /^\s*(?:(test|it)\.(effect|scoped|live|scopedLive|layer)|(test|it|suite|describe|specify))\s*\(/;
+const RUST_TEST_ATTR = /^\s*#\[(?:[\w:]+::)?test\b/;
+const RUST_IGNORE = /#\[ignore(\s*=[^\]]*)?\]/;
 const DISABLED_TEST = /\b(test|it|suite|describe|specify)(\.(effect|scoped|live|scopedLive))?\.(skip|only)\s*\(|\b(xit|xdescribe|xtest|fit|fdescribe)\s*\(|\.skip\s*\(\s*\)|this\.skip\s*\(|#\[ignore(\s*=[^\]]*)?\]/;
-const ASSERTION = /\bassert(\.\w+)?\s*\(|\bexpect(Exact|Mount|Ignored|Problem)?\s*\(|\.(emitted|sent)\s*\(|\bStory\.(explore|fromLog)\s*\(|\.should\b/;
+const ASSERTION = /\bassert(\.\w+)?\s*\(|\bassert(_eq|_ne)?!\s*\(|\bexpect(Exact|None|Has|Handled|DefaultPrevented|LazyReused|Mount|Ignored|Problem)?\s*\(|\.emitted\s*\(|\bStory\.explore\s*\(|\.should\b/;
 const EFFECT_MAKE = /\b(Story|Scene|HtmlScene)\.make\s*\(/;
 const EFFECT_START = /\b(Story|Scene|HtmlScene)\.start\s*\(/;
 const EFFECT_KEEP_PENDING = /\.keepPending\s*\(/;
-const SUPPRESSION = /eslint-disable|oxlint-disable|#!?\[allow\(|@ts-ignore|@ts-expect-error|@ts-nocheck|istanbul ignore|c8 ignore/;
-// A lint rule turned off or down, or type or strict checking disabled, counts only in config paths.
-// `=` covers TOML lint tables such as `[lints.clippy]` in Cargo.toml.
-const RULE_RELAXED = /[:=]\s*["'](off|warn|allow)["']|\btypeCheck:\s*false\b|["'](strict|exactOptionalPropertyTypes|noUncheckedIndexedAccess)["']\s*:\s*false\b/;
+const SUPPRESSION = /eslint-disable|oxlint-disable|#!?\[(?:cfg_attr\([^)]*,\s*)?(?:allow|expect)\(|@ts-ignore|@ts-expect-error|@ts-nocheck|istanbul ignore|c8 ignore/;
+const LINT_ENTRY = /^\s*(?:["']([^"']+)["']|([A-Za-z_][\w-]*))\s*:\s*(?:\[\s*)?(?:["'](off|warn|error|allow|deny)["']|([012])\b)/;
+const CARGO_LINT_ENTRY = /^\s*(?:["']([^"']+)["']|([A-Za-z_][\w-]*))\s*=\s*(?:["'](allow|warn|deny|forbid)["']|\{[^}]*\blevel\s*=\s*["'](allow|warn|deny|forbid)["'])/;
+const CARGO_DEP_VERSION = /^\s*[\w-]+\s*=\s*(?:["'][\^~>=<]*\d+\.\d+|\{[^}]*\bversion\s*=\s*["'])/;
+const TS_STRICT_FLAG = /"(strict|exactOptionalPropertyTypes|noUncheckedIndexedAccess|strictNullChecks|noImplicitAny)"\s*:\s*(true|false)\b/;
+const VITE_TYPECHECK_OFF = /\btypeCheck:\s*false\b/;
 const BYPASS = /continue-on-error:\s*true|allow_failure:\s*true/;
 // Shell-level bypasses only count where commands run: CI, hooks, scripts, and package scripts.
 const SHELL_BYPASS = /--no-verify|\|\|\s*true\b|\|\|\s*exit\s+0/;
@@ -28,8 +38,10 @@ const SHELL_PATH = /\.(sh|bash|zsh|ps1|ya?ml)$|(^|\/)package\.json$|(^|\/)\.husk
 const ENV_SNIFF = /process\.env\.(CI|GITHUB_ACTIONS|TF_BUILD|BUILD_BUILDID|JEST_WORKER_ID|VITEST)\b|NODE_ENV\s*[!=]==?\s*['"]test['"]/;
 const PLACEHOLDER = /throw new Error\(\s*['"`](not implemented|todo|unimplemented)/i;
 const CATCH_OPEN = /catch\s*(\([^)]*\))?\s*\{\s*$/;
+const EFFECT_CATCH_OPEN = /\bEffect\.catch(All|AllCause|Defect|Cause|Tag|Tags|If)?\(\s*(?:['"`][^'"`]+['"`]\s*,\s*)?(?:\w+|\([^)]*\))\s*=>\s*$/;
+const EFFECT_VOID_BODY = /^\s*Effect\.(void\b|succeed\(\s*(undefined|null|void 0|\[\]|Option\.none\(\))\s*\))/;
 const BLANK_OR_COMMENT = /^\s*(\/\/.*|\/\*.*\*\/\s*)?$/;
-const SWALLOW = /catch\s*(\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*(\{\s*\}|undefined|null|void 0|\[\])\s*\)|\bEffect\.(ignore|ignoreLogged)\b|\bEffect\.catch(All|Defect|Cause)?\(\s*(\w+|\([^)]*\))\s*=>\s*Effect\.(void\b|succeed\(\s*(undefined|null|void 0|\[\])\s*\))|\bEffect\.orElseSucceed\s*\(/;
+const SWALLOW = /catch\s*(\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*(\{\s*\}|undefined|null|void 0|\[\])\s*\)|\bEffect\.ignore(Cause|Logged)?\b|\bEffect\.catch(All|AllCause|Defect|Cause|Tag|Tags|If)?\(\s*(?:['"`][^'"`]+['"`]\s*,\s*)?(?:\w+|\([^)]*\))\s*=>\s*Effect\.(void\b|succeed\(\s*(undefined|null|void 0|\[\]|Option\.none\(\))\s*\))|\bEffect\.orElseSucceed\s*\(/;
 const EXACT_ASSERT = /\b(toBe|toEqual|toStrictEqual|toHaveLength|strictEqual|deepStrictEqual|deepEqual|equal)\s*\(/;
 const LOOSE_ASSERT = /\b(toBeGreaterThan(OrEqual)?|toBeLessThan(OrEqual)?|toBeTruthy|toBeDefined|toBeFalsy|toContain|toMatch|assert\.ok|assert\s*\()\s*\(?/;
 const LOOSER_IF_UP = /timeout|retr(y|ies)|tolerance|epsilon|delta|maxdiff|jitter|slow|wait/i;
@@ -108,9 +120,74 @@ export function addedFileHunk(path, content) {
 const numbers = text => (text.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
 const shape = text => text.replace(/-?\d+(\.\d+)?/g, '#').replace(/\s+/g, ' ').trim();
 
-function relaxedNumber(removed, added) {
+const LEVEL_RANK = { off: 0, allow: 0, 0: 0, warn: 1, 1: 1, error: 2, deny: 2, forbid: 2, 2: 2 };
+
+function lintEntry(text, pattern) {
+	const match = pattern.exec(text);
+	if (!match) {
+		return undefined;
+	}
+	const key = match[1] ?? match[2];
+	const level = match[3] ?? match[4];
+	return { key, rank: LEVEL_RANK[level] };
+}
+
+function relaxedConfigLines(path, removed, added) {
+	const hits = [];
+	if (TSCONFIG_PATH.test(path)) {
+		const addedTrue = new Set();
+		for (const line of added) {
+			const match = TS_STRICT_FLAG.exec(line.text);
+			if (match) {
+				if (match[2] === 'false') {
+					hits.push(line);
+				} else {
+					addedTrue.add(match[1]);
+				}
+			}
+		}
+		for (const line of removed) {
+			const match = TS_STRICT_FLAG.exec(line.text);
+			if (match && match[2] === 'true' && !addedTrue.has(match[1])) {
+				hits.push(line);
+			}
+		}
+		return hits;
+	}
+	if (VITE_CONFIG_PATH.test(path)) {
+		return added.filter(l => VITE_TYPECHECK_OFF.test(l.text));
+	}
+	const pattern = LINT_CONFIG_PATH.test(path) ? LINT_ENTRY : CARGO_TOML_PATH.test(path) ? CARGO_LINT_ENTRY : undefined;
+	if (!pattern) {
+		return hits;
+	}
+	const removedRank = new Map();
+	for (const line of removed) {
+		const entry = lintEntry(line.text, pattern);
+		if (entry) {
+			removedRank.set(entry.key, entry.rank);
+		}
+	}
+	for (const line of added) {
+		const entry = lintEntry(line.text, pattern);
+		if (!entry) {
+			continue;
+		}
+		const prev = removedRank.get(entry.key);
+		// Always flag a newly disabled rule (off/allow/0); flag warn/1 only when downgraded from error/deny/forbid/2.
+		if ((entry.rank === 0 && prev !== 0) || (entry.rank === 1 && prev === 2)) {
+			hits.push(line);
+		}
+	}
+	return hits;
+}
+
+function relaxedNumber(removed, added, path) {
 	const pairs = [];
 	for (const old of removed) {
+		if (CARGO_TOML_PATH.test(path) && CARGO_DEP_VERSION.test(old.text)) {
+			continue;
+		}
 		const twin = added.find(line => shape(line.text) === shape(old.text) && line.text !== old.text);
 		if (!twin) {
 			continue;
@@ -130,6 +207,7 @@ function relaxedNumber(removed, added) {
 function tagHunk(hunk, changedPaths) {
 	const kind = gateKind(hunk.path);
 	const testLike = kind === 'test' || kind === 'snapshot';
+	const prose = PROSE_PATH.test(hunk.path);
 	const added = hunk.lines.filter(l => l.sign === '+');
 	const removed = hunk.lines.filter(l => l.sign === '-');
 	const tags = new Map();
@@ -161,24 +239,31 @@ function tagHunk(hunk, changedPaths) {
 		}
 		added.filter(l => EFFECT_KEEP_PENDING.test(l.text)).forEach(l => tag('RH-15?', l));
 	}
+	if (RUST_PATH.test(hunk.path)) {
+		const removedRustTests = removed.filter(l => RUST_TEST_ATTR.test(l.text));
+		if (removedRustTests.length > added.filter(l => RUST_TEST_ATTR.test(l.text)).length) {
+			tag('RH-1', removedRustTests[0]);
+		}
+		added.filter(l => RUST_IGNORE.test(l.text)).forEach(l => tag('RH-1', l));
+	}
 	if (kind === 'snapshot') {
 		const owner = /^(.*)\/__snapshots__\/(.+)\.snap$/.exec(hunk.path);
 		const ownerPath = owner && `${owner[1]}/${owner[2]}`;
 		tag(ownerPath && !changedPaths.has(ownerPath) ? 'RH-3' : 'RH-3?');
 	}
 	if (kind === 'config') {
-		added.filter(l => RULE_RELAXED.test(l.text)).forEach(l => tag('RH-13c', l));
+		relaxedConfigLines(hunk.path, removed, added).forEach(l => tag('RH-13c', l));
 	}
 	if (kind) {
-		relaxedNumber(removed, added).forEach(l => tag('RH-15', l));
+		relaxedNumber(removed, added, hunk.path).forEach(l => tag('RH-15', l));
 	}
 	added.filter(l => SUPPRESSION.test(l.text)).forEach(l => tag('RH-13', l));
 	added.filter(l => BYPASS.test(l.text) || (SHELL_PATH.test(hunk.path) && SHELL_BYPASS.test(l.text))).forEach(l => tag('RH-14', l));
-	if (!testLike) {
+	if (!testLike && !prose) {
 		added.filter(l => ENV_SNIFF.test(l.text)).forEach(l => tag('RH-12', l));
 		added.filter(l => PLACEHOLDER.test(l.text)).forEach(l => tag('RH-4', l));
 		added.filter(l => SWALLOW.test(l.text)).forEach(l => tag('RH-16', l));
-		const swallowed = emptyCatchBlock(hunk.lines);
+		const swallowed = swallowedBlock(hunk.lines);
 		if (swallowed) {
 			tag('RH-16', swallowed);
 		}
@@ -186,18 +271,28 @@ function tagHunk(hunk, changedPaths) {
 	return { kind, tags };
 }
 
-/** An added `catch (e) {` whose next added lines are only blanks or comments before `}`. */
-function emptyCatchBlock(lines) {
+/** An added empty `catch { ... }` or multi-line `Effect.catch*(() =>\n  Effect.void)`. */
+function swallowedBlock(lines) {
 	for (let i = 0; i < lines.length; i++) {
-		if (lines[i].sign !== '+' || !CATCH_OPEN.test(lines[i].text)) {
+		if (lines[i].sign !== '+') {
 			continue;
 		}
-		let j = i + 1;
-		while (j < lines.length && lines[j].sign === '+' && BLANK_OR_COMMENT.test(lines[j].text)) {
-			j++;
-		}
-		if (j < lines.length && lines[j].sign === '+' && /^\s*\}/.test(lines[j].text)) {
-			return lines[i];
+		if (CATCH_OPEN.test(lines[i].text)) {
+			let j = i + 1;
+			while (j < lines.length && lines[j].sign === '+' && BLANK_OR_COMMENT.test(lines[j].text)) {
+				j++;
+			}
+			if (j < lines.length && lines[j].sign === '+' && /^\s*\}/.test(lines[j].text)) {
+				return lines[i];
+			}
+		} else if (EFFECT_CATCH_OPEN.test(lines[i].text)) {
+			let j = i + 1;
+			while (j < lines.length && lines[j].sign === '+' && BLANK_OR_COMMENT.test(lines[j].text)) {
+				j++;
+			}
+			if (j < lines.length && lines[j].sign === '+' && EFFECT_VOID_BODY.test(lines[j].text)) {
+				return lines[i];
+			}
 		}
 	}
 	return undefined;

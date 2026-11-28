@@ -28,7 +28,7 @@ Push or open a pull request only for code that passed a local [preflight](../pre
 2. Exit 0 means a fresh `ready` review covers exactly the current change. Continue.
 3. Exit 1 means the review is missing, stale, or not ready. Read and follow [preflight](../preflight/SKILL.md) in its default mode with the same base, then run the check again. Continue only when it passes. If preflight ends with `Fix before PR` or `Rethink approach`, stop and report its open findings. Do not push.
 4. This applies to updates of an existing PR too. Any new change needs its own fresh review.
-5. When the repository has a `verify-*` skill and the change touches UI or runtime behavior, also run `node <skill-dir>/../preflight/scripts/preflight-state.mjs check-verify --base origin/<base>` before pushing (skipped only with `skip-review`).
+5. When the repository has a local live-verification skill (such as `verify-*`, `validate-*`, or one named in `AGENTS.md`) and the change touches UI or runtime behavior, also run `node <skill-dir>/../preflight/scripts/preflight-state.mjs check-verify --base origin/<base>` before pushing (skipped only with `skip-review`). Exit 1 means the verification is missing, stale, or failed: Follow [ship](../ship/SKILL.md) step 5 (*Verify live*) to produce a fresh verdict, then re-run the check; if it fails, stop and report without pushing.
 6. Skip the gate only when the user passes `skip-review "<reason>"`, for example for a typo, docs-only, or version-bump PR. Mention the skip and the reason in your final report, not in the PR body.
 
 Keep review results out of the PR body. Reviewers expect review to happen.

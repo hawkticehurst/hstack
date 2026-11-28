@@ -175,21 +175,79 @@ test('flags removed @effect/ui assertions and relaxed Story/Scene end checks', (
 test('flags Effect error swallowing and disabled Effect UI compiler flags', () => {
 	assert.equal(gateKind('metro.config.ts'), 'config');
 	assert.equal(gateKind('tstyche.json'), 'config');
+	assert.equal(gateKind('tstyche.config.json'), 'config');
+	assert.equal(gateKind('.cargo/config.toml'), 'config');
+	assert.equal(gateKind('src/types.tst.ts'), 'test');
 	const tags = tagsFor([
 		diff('src/commands.ts', '@@ -1,1 +1,2 @@', ' a', '+const load = save().pipe(Effect.ignore);'),
-		diff('src/worker.ts', '@@ -1,1 +1,2 @@', ' a', '+const run = sync().pipe(Effect.catchAll(() => Effect.void));'),
+		diff('src/cause.ts', '@@ -1,1 +1,2 @@', ' a', '+const load = save().pipe(Effect.ignoreCause);'),
+		diff('src/worker.ts', '@@ -1,1 +1,2 @@', ' a', '+const run = sync().pipe(Effect.catchTag("SyncError", () => Effect.void));'),
+		diff('src/multiline.ts', '@@ -1,1 +1,4 @@', ' a', '+const run = sync().pipe(', '+\tEffect.catch(() =>', '+\t\tEffect.void', '+\t));'),
 		diff('src/fallback.ts', '@@ -1,1 +1,2 @@', ' a', '+const x = fetchDoc().pipe(Effect.orElseSucceed(() => null));'),
 		diff('src/idb.ts', '@@ -1,1 +1,2 @@', ' a', '+const fonts = await restoreFonts().catch(() => []);'),
 		diff('tsconfig.json', '@@ -1,2 +1,2 @@', '-    "exactOptionalPropertyTypes": true,', '+    "exactOptionalPropertyTypes": false,'),
 		diff('packages/core/tsconfig.json', '@@ -1,2 +1,2 @@', '-    "noUncheckedIndexedAccess": true,', '+    "noUncheckedIndexedAccess": false,'),
+		diff('packages/a/tsconfig.json', '@@ -1,2 +1,2 @@', '-    "strictNullChecks": true,', '+    "strictNullChecks": false,'),
+		diff('packages/b/tsconfig.json', '@@ -1,2 +1,2 @@', '-    "noImplicitAny": true,', '+    "noImplicitAny": false,'),
+		diff('packages/c/tsconfig.json', '@@ -1,2 +1,1 @@', '-    "strict": true,', '     "target": "ES2022"'),
 		// Proper typed error handling in Effect is not tagged.
 		diff('src/good.ts', '@@ -1,1 +1,2 @@', ' a', '+const run = save().pipe(Effect.catch((e) => Effect.fail(new SaveError({ cause: e }))));'),
 	].join('\n'));
 	assert.deepEqual(tags['src/commands.ts'], ['RH-16']);
+	assert.deepEqual(tags['src/cause.ts'], ['RH-16']);
 	assert.deepEqual(tags['src/worker.ts'], ['RH-16']);
+	assert.deepEqual(tags['src/multiline.ts'], ['RH-16']);
 	assert.deepEqual(tags['src/fallback.ts'], ['RH-16']);
 	assert.deepEqual(tags['src/idb.ts'], ['RH-16']);
 	assert.deepEqual(tags['tsconfig.json'], ['RH-13c']);
 	assert.deepEqual(tags['packages/core/tsconfig.json'], ['RH-13c']);
+	assert.deepEqual(tags['packages/a/tsconfig.json'], ['RH-13c']);
+	assert.deepEqual(tags['packages/b/tsconfig.json'], ['RH-13c']);
+	assert.deepEqual(tags['packages/c/tsconfig.json'], ['RH-13c']);
 	assert.equal(tags['src/good.ts'], undefined);
+});
+
+test('handles lint severity direction, array/numeric off forms, and avoids config false positives', () => {
+	const tags = tagsFor([
+		// Should tag: array off, numeric 0, Cargo deny -> warn.
+		diff('.oxlintrc.json', '@@ -1,1 +1,2 @@', ' {', '+    "no-console": ["off", { "allow": ["warn"] }]'),
+		diff('eslint.config.mjs', '@@ -1,1 +1,2 @@', ' rules: {', "+\t'no-alert': 0,"),
+		diff('crates/a/Cargo.toml', '@@ -1,2 +1,2 @@', ' [lints.clippy]', '-pedantic = "deny"', '+pedantic = "warn"'),
+		// Should NOT tag: new warn rule (VS Code pattern), off -> warn tightening, Vite logLevel, Playwright trace, new Cargo warn, Cargo dep bump.
+		diff('eslint.config.js', '@@ -1,1 +1,3 @@', ' rules: {', "+\t'local/code-import-patterns': 'warn',", "-\t'no-console': 'off',", "+\t'no-console': 'warn',"),
+		diff('vite.config.ts', '@@ -1,1 +1,2 @@', ' export default {', "+\tlogLevel: 'warn',"),
+		diff('playwright.config.ts', '@@ -1,1 +1,2 @@', ' use: {', "+\ttrace: 'off',"),
+		diff('Cargo.toml', '@@ -1,3 +1,4 @@', ' [lints.clippy]', '+pedantic = "warn"', ' [dependencies]', '-tokio-retry = "0.3"', '+tokio-retry = "0.4"'),
+	].join('\n'));
+	assert.deepEqual(tags['.oxlintrc.json'], ['RH-13c']);
+	assert.deepEqual(tags['eslint.config.mjs'], ['RH-13c']);
+	assert.deepEqual(tags['crates/a/Cargo.toml'], ['RH-13c']);
+	assert.equal(tags['eslint.config.js'], undefined);
+	assert.equal(tags['vite.config.ts'], undefined);
+	assert.equal(tags['playwright.config.ts'], undefined);
+	assert.equal(tags['Cargo.toml'], undefined);
+});
+
+test('skips prose files for RH-4, RH-12, and RH-16 and ignores generic .sent() calls', () => {
+	const tags = tagsFor([
+		diff('AGENTS.md', '@@ -1,1 +1,4 @@', ' # Guide', '+Never use `Effect.ignore` or `process.env.CI` or `throw new Error("todo")`'),
+		diff('docs/standards.md', '@@ -1,1 +1,2 @@', ' # Standards', '+Avoid `Effect.orElseSucceed` outside boundaries.'),
+		diff('src/socket.test.ts', '@@ -1,2 +1,1 @@', '-\tsocket.sent(payload);', ' \tassert.equal(ok, true);'),
+	].join('\n'));
+	assert.equal(tags['AGENTS.md'], undefined);
+	assert.equal(tags['docs/standards.md'], undefined);
+	assert.equal(tags['src/socket.test.ts'], undefined);
+});
+
+test('flags Rust unit-test #[ignore], removed #[test], removed assert_eq!, #[expect], and cfg_attr allow', () => {
+	const tags = tagsFor([
+		diff('src/parser.rs', '@@ -10,2 +10,3 @@', ' #[test]', '+#[ignore]', ' fn parses() {}'),
+		diff('src/lexer.rs', '@@ -10,3 +10,1 @@', '-#[test]', '-fn lexes() {}', ' fn other() {}'),
+		diff('tests/api.rs', '@@ -5,3 +5,2 @@', ' fn checks() {', '-\tassert_eq!(a, b);', ' }'),
+		diff('src/lints.rs', '@@ -1,1 +1,3 @@', ' a', '+#[expect(dead_code)]', '+#[cfg_attr(test, allow(unused))]'),
+	].join('\n'));
+	assert.deepEqual(tags['src/parser.rs'], ['RH-1']);
+	assert.deepEqual(tags['src/lexer.rs'], ['RH-1']);
+	assert.deepEqual(tags['tests/api.rs'], ['RH-1?']);
+	assert.deepEqual(tags['src/lints.rs'], ['RH-13']);
 });

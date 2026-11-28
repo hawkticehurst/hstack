@@ -21,7 +21,7 @@ Edit skills only in `{{hstack_repo}}`, never in an installed plugin copy.
 ## 1. Gather evidence
 
 - **This session.** Find the moments where the user corrected you ("no, do X instead"), reverted or rewrote an edit, rejected a preflight finding or fix, or repeated an instruction. Find the moments where a skill's instructions were wrong, missing, ambiguous, or ignored. Note which skill was active each time.
-- **Review history.** In the current repository, run `node {{hstack_repo}}/skills/preflight/scripts/preflight-state.mjs stats --days 30`. A reviewer with a low valid rate (many `rejected`) is producing noise. A reviewer whose findings are mostly `declined` nits is aimed at the wrong things. A reviewer that never finds anything may be redundant.
+- **Review history.** In the current repository, run `node {{hstack_repo}}/skills/preflight/scripts/preflight-state.mjs stats --days 30` and `node {{hstack_repo}}/skills/preflight/scripts/preflight-state.mjs classes --min 2 --days 30`. A reviewer with a low valid rate (many `rejected`) is producing noise. A reviewer whose findings are mostly `declined` nits is aimed at the wrong things. A reviewer that never finds anything may be redundant. A recurring `class` slug is a candidate to promote into a lint rule, type, test, or reviewer brief.
 - **Recent sessions.** Use the session-history tool, if one is available and the user wants a wider look. Limit it to the last 7 days and to this repository.
 
 ## 2. Classify each learning
@@ -41,7 +41,7 @@ Present one table: **Learning**, **Evidence** (quote or stat), **Destination**, 
 
 1. Edit the files in `{{hstack_repo}}`.
 2. Run `node {{hstack_repo}}/scripts/check.mjs`.
-3. Bump the patch version of the hstack plugin in `{{hstack_repo}}/.claude-plugin/marketplace.json`.
+3. Bump the patch version of the hstack plugin in both `{{hstack_repo}}/.claude-plugin/marketplace.json` and `{{hstack_repo}}/.antigravity-plugin/plugin.json`.
 4. Show the diff. Commit or push only when the user asks.
 
 ## Calibrate preflight (`calibrate`)

@@ -11,7 +11,5 @@ Read these shape-deciding rules before writing code so the first pass has the ri
 
 ## When the repository uses `effect` or `@effect/ui`
 
-- **Read installed docs first:** Check `node_modules/@effect/ui/LLMS.md` and the installed `effect` types rather than guessing pre-1.0 APIs.
-- **Keep effects and errors typed:** Use `Effect.tryPromise` for fallible async work, never swallow failures with `Effect.ignore` or silent `catch` outside real boundaries, and never call `Effect.run*` inside `update` or `view` (use `$.run(Command)` with an explicit `mode`).
-- **Single-source state and safe serialization:** Never mirror live props or `Query` results in `Model`; wrap secrets in `Schema.Redacted`; clear transient in-flight flags in `restore`; key sibling and list children; gate `DevTools.layer()` on `import.meta.env.DEV`.
-- **Right test tier:** Prefer pure `Story`, `Story.explore`, and `Scene` over heavy `Play` tests; wire test Layers with `Layer.provideMerge(TestHost.layer())` and `{ buildPerTest: true }`.
+- **Read installed docs first:** Check `node_modules/@effect/ui/AGENTS.md` (and worked examples under `node_modules/@effect/ui/ai-docs/src/10_ui/`) and the installed `effect` types rather than guessing pre-1.0 APIs.
+- **Follow the Effect checklist upfront:** Apply the error, purity, state-ownership, serialization, devtools, and testing rules in the [Effect reviewer brief](../skills/preflight/reviewers/effect.md) while writing code so `preflight` checks them rather than rewriting them.

@@ -388,11 +388,18 @@ function checkVerify(baseRef) {
 
 /** History rows in time range, or undefined when there is no history file. Unparseable lines are skipped. */
 function historyRows(days) {
+	let since;
+	if (days !== undefined) {
+		const parsed = Number(days);
+		if (!Number.isFinite(parsed) || parsed <= 0) {
+			throw new Failure('--days must be a positive number');
+		}
+		since = Date.now() - parsed * 86_400_000;
+	}
 	const history = historyPath();
 	if (!existsSync(history)) {
 		return undefined;
 	}
-	const since = days ? Date.now() - Number(days) * 86_400_000 : undefined;
 	const rows = [];
 	for (const line of readFileSync(history, 'utf8').split('\n')) {
 		let row;
@@ -448,9 +455,28 @@ function classes(options) {
 	if (!rows) {
 		return 'no review history yet';
 	}
-	const groups = new Map();
+	// Collapse re-saves of the same finding on the same branch to its latest outcome,
+	// and drop rejected findings so false positives never count as recurring smells.
+	const deduped = [];
+	const byKey = new Map();
 	for (const row of rows) {
 		if (typeof row.class !== 'string' || !CLASS_SLUG.test(row.class)) {
+			continue;
+		}
+		if (row.branch) {
+			const key = `${row.branch}\0${row.class}\0${row.id ?? ''}\0${row.path ?? ''}\0${row.title ?? ''}`;
+			const existing = byKey.get(key);
+			if (existing !== undefined) {
+				deduped[existing] = row;
+				continue;
+			}
+			byKey.set(key, deduped.length);
+		}
+		deduped.push(row);
+	}
+	const groups = new Map();
+	for (const row of deduped) {
+		if (row.outcome === 'rejected') {
 			continue;
 		}
 		const group = groups.get(row.class) ?? { count: 0, outcomes: {}, paths: new Set(), titles: [] };

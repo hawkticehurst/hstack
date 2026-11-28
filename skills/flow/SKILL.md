@@ -16,9 +16,9 @@ Follow each chosen skill by reading its `SKILL.md` through its relative link ([r
 
 Inspect only what you need to pick the right path:
 
-1. Read the user's prompt carefully: What outcome did they ask for, and did they explicitly ask to ship, open or update a PR, or prune tests?
+1. Read the user's prompt carefully: What outcome did they ask for, and did they explicitly ask for external or irreversible actions (push, open/update PR, rebase, post reviews, prune tests, edit skill repos)?
 2. Run `git status --short` and `git branch --show-current`.
-3. If the prompt mentions a PR or you are on a feature branch, check whether an open PR exists (`gh pr view --json number,url,state,baseRefName`, ignoring errors if `gh` is unavailable or no PR exists).
+3. If the prompt mentions a PR or you are on a feature branch, check whether an open PR exists (`gh pr view --json number,url,state,baseRefName`, ignoring errors if `gh` is unavailable or no PR exists) and check whether a fresh preflight record already exists (`node <skill-dir>/../preflight/scripts/preflight-state.mjs check`, where `<skill-dir>` is this skill's directory).
 
 ## 2. Pick the smallest skill chain
 
@@ -44,17 +44,18 @@ Choose the narrowest path that fits. Skip design and exploration skills when the
 | Triage assigned issues across repositories | [work-dispatcher](../work-dispatcher/SKILL.md) |
 | Summarize completed PRs for a day | [end-of-day](../end-of-day/SKILL.md) |
 | Restate the last answer in plain words | [plain](../plain/SKILL.md) |
+| No chain fits (question, explanation, or small lookup) | Answer or do the task directly without forcing a skill |
 
-Add [comparison-screenshot](../comparison-screenshot/SKILL.md) before [cpr](../cpr/SKILL.md) when the change alters visible UI. Add [blast-radius](../blast-radius/SKILL.md) before building when editing a shared contract, schema, or persisted format.
+Add [comparison-screenshot](../comparison-screenshot/SKILL.md) before [cpr](../cpr/SKILL.md) when the change alters visible UI.
 
 If the prompt is genuinely ambiguous between two very different chains (for example, exploring product directions with `distill`/`shape` versus coding directly, or interactive build versus unattended `ship`), ask one short question ([asking the user](../../docs/harnesses.md#asking-the-user)) with your recommended chain first.
 
 ## 3. Respect side-effect boundaries
 
-Invoking `flow` grants routing, not automatic permission for irreversible or external actions:
+Invoking `flow` grants routing, not automatic permission for external or hard-to-undo actions:
 
-- Never run [ship](../ship/SKILL.md), [cpr](../cpr/SKILL.md), [modernize](../modernize/SKILL.md), or [test-audit](../test-audit/SKILL.md) deletions unless the user's prompt explicitly asks for that outcome (for example "ship this", "open a PR", "update the PR", or "prune dead tests").
-- When an interactive build-and-review chain finishes with `preflight: Ready for PR`, leave changes in the working tree and offer `cpr` or `ship` as the next step.
+- Never push, rebase or force-push, open or comment on PRs, create worktrees or sessions, delete tests, or edit skill/instruction repositories ([ship](../ship/SKILL.md), [cpr](../cpr/SKILL.md), [babysit](../babysit/SKILL.md), [modernize](../modernize/SKILL.md), [test-audit](../test-audit/SKILL.md), [work-dispatcher](../work-dispatcher/SKILL.md), [reflect](../reflect/SKILL.md)) unless the user's prompt explicitly asks for that outcome.
+- When an interactive build-and-review chain finishes with `preflight: Ready for PR`, leave changes in the working tree and offer `cpr` as the next step.
 - Never merge a PR or push directly to the default branch.
 
 ## 4. Announce and run

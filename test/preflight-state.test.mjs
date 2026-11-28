@@ -223,18 +223,21 @@ describe('finding classes', () => {
 		assert.match(result.stdout, /no finding classes seen 2\+ times \(1 classes in range\)/);
 	});
 
-	test('classes groups by class, filters by --min, and sorts by count then name', () => {
+	test('classes groups by class, excludes rejected, deduplicates re-saves, and validates --min/--days', () => {
 		write(work, 'src/other.ts', 'changed\n');
 		const finding = (id, cls, outcome, path, title) => ({ id, reviewer: 'correctness', severity: 'should', outcome, class: cls, path, title });
 		state(work, 'save', '--verdict', 'fix', '--findings', findings([
-			finding('a-1', 'swallowed-error', 'fixed', 'src/a.ts', 'empty catch in load'),
+			finding('a-1', 'swallowed-error', 'open', 'src/a.ts', 'empty catch in load'),
 			finding('b-1', 'missing-null-check', 'fixed', 'src/b.ts', 'null user'),
 			finding('c-1', 'zz-rare', 'open', 'src/c.ts', 'rare'),
 			{ id: 'd-1', reviewer: 'tests', severity: 'nit', outcome: 'fixed', title: 'no class' },
 		]));
-		state(work, 'save', '--verdict', 'fix', '--findings', findings([
+		// Re-saving a-1 as fixed on the same branch collapses into 1 finding; rejected a-3 is excluded.
+		state(work, 'save', '--verdict', 'ready', '--findings', findings([
+			finding('a-1', 'swallowed-error', 'fixed', 'src/a.ts', 'empty catch in load'),
 			finding('a-2', 'swallowed-error', 'preexisting', 'src/a.ts', 'empty catch in save'),
-			finding('a-3', 'swallowed-error', 'rejected', 'src/z.ts', 'empty catch in load'),
+			finding('a-3', 'swallowed-error', 'rejected', 'src/z.ts', 'false positive'),
+			finding('a-4', 'swallowed-error', 'fixed', 'src/y.ts', 'empty catch in sync'),
 			finding('b-2', 'missing-null-check', 'declined', 'src/b.ts', 'null team'),
 		]));
 		const result = state(work, 'classes');
@@ -242,10 +245,11 @@ describe('finding classes', () => {
 		assert.equal(result.stdout, [
 			'finding classes seen 2+ times: 2',
 			'',
-			'swallowed-error: 3 findings (fixed 1, rejected 1, preexisting 1)',
-			'  paths: src/a.ts, src/z.ts',
-			'  - empty catch in load',
+			'swallowed-error: 3 findings (fixed 2, preexisting 1)',
+			'  paths: src/a.ts, src/y.ts',
+			'  - empty catch in sync',
 			'  - empty catch in save',
+			'  - empty catch in load',
 			'',
 			'missing-null-check: 2 findings (fixed 1, declined 1)',
 			'  paths: src/b.ts',
@@ -258,6 +262,9 @@ describe('finding classes', () => {
 		assert.ok(all.indexOf('missing-null-check') < all.indexOf('zz-rare'), 'ties sort by name');
 		assert.equal(state(work, 'classes', '--min', '0').status, 2);
 		assert.equal(state(work, 'classes', '--min', 'two').status, 2);
+		assert.equal(state(work, 'classes', '--days', 'abc').status, 2);
+		assert.equal(state(work, 'stats', '--days', '0').status, 2);
+		assert.equal(state(work, 'stats', '--days', '-5').status, 2);
 	});
 
 	test('classes ties sort by name and --days drops old rows and bad lines', () => {

@@ -42,7 +42,7 @@ Choose the reviewers, then announce the choice in one line each, including why a
 | correctness | [reviewers/correctness.md](reviewers/correctness.md) | `bug-N` | always |
 | tests-and-scope | [reviewers/tests-and-scope.md](reviewers/tests-and-scope.md) | `test-N` | always |
 | ui | [reviewers/ui.md](reviewers/ui.md) | `ui-N` | when the diff changes rendered UI: CSS, markup, components, menus, keybindings, hovers, theme colors, focus, or in microsoft/vscode a `browser/` or `electron-browser/` file that touches the DOM or UI services |
-| effect | [reviewers/effect.md](reviewers/effect.md) | `fx-N` | when the repository depends on `effect` or `@effect/ui` |
+| effect | [reviewers/effect.md](reviewers/effect.md) | `fx-N` | when the repository depends on `effect` or `@effect/ui` and the diff touches code importing or testing them |
 | skeptic | [reviewers/skeptic.md](reviewers/skeptic.md) | `skeptic-N` | `deep` |
 | correctness-2 | [reviewers/correctness.md](reviewers/correctness.md) | `bug2-N` | `deep` |
 
@@ -120,7 +120,7 @@ Launch one general-purpose agent with [reviewers/verifier.md](reviewers/verifier
 
 ## 6. Record the result
 
-After the last edit, write the ledger as a JSON array to a temporary file outside the repository. Each entry has `id`, `reviewer` (comma-separated reviewer names for merged findings), `severity`, `outcome` (`fixed`, `open`, `declined`, `rejected`, or `preexisting` for out-of-scope issues that predate the change), `title`, `reason`, and optional `class` (a short kebab-case smell name such as `boundary-leak` or `uncleaned-timer`) and `path` fields. Then run:
+After the last edit, run `<preflight-state> classes --min 1` first so you reuse existing `class` slugs instead of inventing synonyms, then write the ledger as a JSON array to a temporary file outside the repository. Each entry has `id`, `reviewer` (comma-separated reviewer names for merged findings), `severity`, `outcome` (`fixed`, `open`, `declined`, `rejected`, or `preexisting` for out-of-scope issues that predate the change), `title`, `reason`, and optional `class` (a short kebab-case smell name such as `boundary-leak` or `uncleaned-timer`) and `path` fields. Then run:
 
 ```
 <preflight-state> save --verdict <ready|fix|rethink> --mode <quick|standard|deep> --rounds <n> --findings <ledger path>
