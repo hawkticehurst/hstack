@@ -139,6 +139,7 @@ for (const dir of skillDirs) {
 	}
 }
 
+let pluginVersion;
 try {
 	const marketplace = JSON.parse(readFileSync(join(ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
 	const plugin = marketplace.plugins?.find(p => p.name === 'hstack');
@@ -149,13 +150,28 @@ try {
 		problems.push('.claude-plugin/marketplace.json: needs a plugin named hstack with source "./"');
 	} else if (!/^\d+\.\d+\.\d+$/.test(plugin.version ?? '')) {
 		problems.push('.claude-plugin/marketplace.json: the hstack plugin needs a semver version');
+	} else {
+		pluginVersion = plugin.version;
 	}
 } catch (error) {
 	problems.push(`.claude-plugin/marketplace.json: ${error.message}`);
 }
+try {
+	const agyPlugin = JSON.parse(readFileSync(join(ROOT, '.antigravity-plugin', 'plugin.json'), 'utf8'));
+	if (agyPlugin.name !== 'hstack') {
+		problems.push('.antigravity-plugin/plugin.json: name must be "hstack"');
+	}
+	if (!/^\d+\.\d+\.\d+$/.test(agyPlugin.version ?? '')) {
+		problems.push('.antigravity-plugin/plugin.json: needs a semver version');
+	} else if (pluginVersion && agyPlugin.version !== pluginVersion) {
+		problems.push(`.antigravity-plugin/plugin.json: version ${agyPlugin.version} does not match .claude-plugin/marketplace.json (${pluginVersion})`);
+	}
+} catch (error) {
+	problems.push(`.antigravity-plugin/plugin.json: ${error.message}`);
+}
 for (const stray of ['plugin.json', '.claude-plugin/plugin.json']) {
 	if (existsSync(join(ROOT, stray))) {
-		problems.push(`${stray}: remove it; .claude-plugin/marketplace.json is the only manifest`);
+		problems.push(`${stray}: remove it; use .claude-plugin/marketplace.json and .antigravity-plugin/plugin.json`);
 	}
 }
 

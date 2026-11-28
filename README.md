@@ -1,6 +1,6 @@
 # hstack
 
-Agent skills that make coding agents check their work, cut what isn't needed, and show the result. Works with Claude Code, Codex, VS Code, Copilot CLI, Pi, and OpenCode.
+Agent skills that make coding agents check their work, cut what isn't needed, and show the result. Works with Claude Code, Codex, Antigravity, VS Code, Copilot CLI, Pi, and OpenCode.
 
 ## Skills
 
@@ -69,6 +69,7 @@ The usual flow for a change: Build it (with `diagnose` for bugs), `preflight`, `
 | Codex | `codex plugin marketplace add hawkticehurst/hstack`, then `codex plugin add hstack@hstack` |
 | VS Code | Agent customizations, Browse, Configure marketplaces, add `hawkticehurst/hstack` (setting: `chat.plugins.marketplaces`), then install `hstack` |
 | Copilot CLI | `copilot plugin marketplace add hawkticehurst/hstack`, then `copilot plugin install hstack@hstack` |
+| Antigravity | `agy plugin install https://github.com/hawkticehurst/hstack` (or `agy plugin install ~/Code/hstack` for a local clone; alternatively add `{ "entries": [{ "path": "~/Code/hstack/skills" }] }` to `~/.gemini/config/skills.json`) |
 | Pi | `pi install git:github.com/hawkticehurst/hstack` |
 | OpenCode | Clone the repo, then add `"skills": { "paths": ["~/Code/hstack/skills"] }` to `~/.config/opencode/opencode.json`. Update with `git pull`. OpenCode asks before reading files outside the project, so allow the hstack folder when prompted. OpenCode 1.x ignores `disable-model-invocation`, so manual-only skills are visible to the model there. |
 
@@ -80,7 +81,7 @@ After installing, remove any same-named copies from personal skill folders (`~/.
 
 ## How it works across harnesses
 
-- **One manifest.** [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json) is read by Copilot CLI, VS Code, Claude Code, and Codex. Pi discovers `skills/` from [`package.json`](package.json) without any manifest.
+- **Manifests.** [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json) is read by Copilot CLI, VS Code, Claude Code, and Codex. [`.antigravity-plugin/plugin.json`](.antigravity-plugin/plugin.json) is read by Antigravity. Pi discovers `skills/` from [`package.json`](package.json) without any manifest.
 - **One skill format.** Each skill is a folder with a `SKILL.md`. Manual-only skills set `disable-model-invocation: true`, plus a three-line `agents/openai.yaml` because Codex reads only that.
 - **Harness differences in one place.** Skills link to [docs/harnesses.md](docs/harnesses.md) for subagent tools, question tools, skill paths, and the headless fallback Pi uses for parallel reviewers, and to [docs/standards.md](docs/standards.md) for the upfront build standards that pair with `preflight`.
 - **Bundled scripts are Node.** They run anywhere these harnesses run.
@@ -113,11 +114,11 @@ node skills/distill/scripts/ledger.mjs list --topic <topic>
 
 ## Develop
 
-For live edits, add your clone as a local marketplace: `copilot plugin marketplace add ~/Code/hstack` or `claude plugin marketplace add ~/Code/hstack`, then install `hstack@hstack`. Both load local marketplaces in place.
+For live edits, add your clone as a local marketplace: `copilot plugin marketplace add ~/Code/hstack`, `claude plugin marketplace add ~/Code/hstack`, or `agy plugin install ~/Code/hstack` (and verify with `agy plugin validate ~/Code/hstack --strict`).
 
 1. Edit the skills.
-2. Run `npm run check` (frontmatter, links and anchors, script syntax, manifest, and Codex policy files) and `npm test`.
-3. Bump `version` in `.claude-plugin/marketplace.json`, then commit and push.
+2. Run `npm run check` (frontmatter, links and anchors, script syntax, manifests, and Codex policy files) and `npm test`.
+3. Bump `version` in `.claude-plugin/marketplace.json` and `.antigravity-plugin/plugin.json`, then commit and push.
 
 ## Credits
 
