@@ -24,11 +24,11 @@ This is for tests already in the repository. For tests in the current change, [t
 Shortlist cheaply before you read tests closely. Every hit is a lead, not a verdict. Let `<tests>` be:
 
 ```
-git ls-files -- <scope> | grep -E '(^|/)(tests?|__tests__|spec)/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py)$|(^|/)test_[^/]+\.py$'
+git ls-files -- <scope> | grep -E '(^|/)(tests?|__tests__|spec)/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py|rs)$|(^|/)tests/.*\.rs$|(^|/)test_[^/]+\.py$'
 ```
 
-- **Skipped or focused:** `<tests> | xargs grep -n -E '\b(suite|describe|test|it)\.(skip|only)\b|\bx(it|describe)\('`. A committed `.only` silently disables the rest of the suite, so list it first. For a skipped test, check its history for why and whether the reason still holds.
-- **No assertions:** `<tests> | xargs grep -L -E 'assert|expect\(|should|t\.(Error|Fatal)'`, then look inside large files for individual tests with no check.
+- **Skipped or focused:** `<tests> | xargs grep -n -E '\b(suite|describe|test|it)(\.(effect|scoped|live|scopedLive))?\.(skip|only)\b|\bx(it|describe)\(|#\[ignore\b'`. A committed `.only` silently disables the rest of the suite, so list it first. For a skipped test, check its history for why and whether the reason still holds.
+- **No assertions:** `<tests> | xargs grep -L -E 'assert|expect(Exact|Mount|Ignored|Problem)?\(|emitted\(|sent\(|Story\.(explore|fromLog)\(|ssr\(|should|t\.(Error|Fatal)'`, then look inside large files for individual tests with no check.
 - **Mock-only:** The only checks are that a spy or mock was called (`calledOnce`, `calledWith`, `toHaveBeenCalled`, `sinon.assert`), never the observable result.
 - **Self-confirming:** The test asserts a value it built itself, or passes a fixture through an identity function and compares it with itself.
 - **Restated constants:** The test asserts an enum, a constant, a default object, or an export list against a copy of itself.

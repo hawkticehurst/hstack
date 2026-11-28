@@ -1,0 +1,9 @@
+{
+	"name": "hstack",
+	"version": "0.3.0",
+	"description": "Agent skills that make coding agents check their work, cut what isn't needed, and show the result.",
+	"author": {
+		"name": "Hawk Ticehurst"
+	},
+	"repository": "https://github.com/hawkticehurst/hstack"
+}

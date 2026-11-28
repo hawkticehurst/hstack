@@ -52,7 +52,7 @@ Act on check results for the current head only. Review feedback does not expire 
 | Environment | Infrastructure, network, quota, or runner trouble with no code involved | Rerun once, or report it |
 | Pipeline | The CI definition itself is wrong | Report it; change CI only if it is part of the PR's goal |
 
-Call a failure unrelated only after comparing it with the base branch (its latest run of the same check, or running the test locally at the merge base). Rerun only with evidence of flakiness or infrastructure trouble, never to chase green. In microsoft/vscode, follow the repository's own `fix-ci-failures` and `flaky-smoke-tests` skills when they exist.
+Call a failure unrelated only after comparing it with the base branch (its latest run of the same check, or running the test locally at the merge base). Rerun only with evidence of flakiness or infrastructure trouble, never to chase green. Check repo-local skills (`.agents/skills/`, `.claude/skills/`, `.github/skills/`) first for CI or flake-handling workflows, for example microsoft/vscode's `fix-ci-failures` and `flaky-smoke-tests` skills.
 
 Fix the failure, not the gate. Skipping or deleting a test, loosening an assertion, raising a timeout or retry count, adding a suppression comment, or marking a CI step allowed-to-fail is not a fix. If the honest fix would change a test that asserts intended behavior, ask the user first: That reverses a deliberate contract.
 

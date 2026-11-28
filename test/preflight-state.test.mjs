@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, beforeEach, describe, test } from 'node:test';
@@ -179,5 +179,166 @@ describe('snapshot and delta', () => {
 		const delta = state(work, 'delta', tree).stdout;
 		assert.match(delta, /diff --git a\/src\/new\.ts/);
 		assert.doesNotMatch(delta, /src\/other\.ts/);
+	});
+});
+
+describe('finding classes', () => {
+	const history = () => join(work, '.git', 'hstack', 'preflight-history.jsonl');
+	const historyRows = () => readFileSync(history(), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+
+	test('saves class, path, and preexisting outcomes, and leaves class absent when not given', () => {
+		write(work, 'src/other.ts', 'changed\n');
+		const rows = findings([
+			{ id: 'bug-1', reviewer: 'correctness', severity: 'should', outcome: 'preexisting', class: 'missing-null-check', path: 'src/other.ts', title: 'null deref' },
+			{ id: 'nit-1', reviewer: 'tests', severity: 'nit', outcome: 'fixed' },
+		]);
+		assert.equal(state(work, 'save', '--verdict', 'ready', '--findings', rows).status, 0, 'preexisting does not block ready');
+		const [classed, plain] = historyRows();
+		assert.equal(classed.outcome, 'preexisting');
+		assert.equal(classed.class, 'missing-null-check');
+		assert.equal(classed.path, 'src/other.ts');
+		assert.equal('class' in plain, false);
+		assert.equal('path' in plain, false);
+		assert.match(state(work, 'stats').stdout, /preexist/);
+	});
+
+	test('rejects a class that is not a lowercase kebab-case slug', () => {
+		write(work, 'src/other.ts', 'changed\n');
+		for (const bad of ['Missing-Null', 'missing_null', '-leading', 'trailing-', 'double--dash', 'has space', 7]) {
+			const result = state(work, 'save', '--verdict', 'fix', '--findings', findings([{ id: 'x-1', reviewer: 'r', severity: 'nit', outcome: 'open', class: bad }]));
+			assert.equal(result.status, 2, String(bad));
+			assert.match(result.stderr, /class must be a lowercase kebab-case slug/);
+		}
+		assert.equal(existsSync(history()), false, 'nothing is written for a rejected ledger');
+	});
+
+	test('classes reports nothing without history, and exits 0 when no class meets --min', () => {
+		const empty = state(work, 'classes');
+		assert.equal(empty.status, 0);
+		assert.match(empty.stdout, /no review history yet/);
+		write(work, 'src/other.ts', 'changed\n');
+		state(work, 'save', '--verdict', 'fix', '--findings', findings([{ id: 'a-1', reviewer: 'r', severity: 'nit', outcome: 'open', class: 'once-only' }]));
+		const result = state(work, 'classes');
+		assert.equal(result.status, 0);
+		assert.match(result.stdout, /no finding classes seen 2\+ times \(1 classes in range\)/);
+	});
+
+	test('classes groups by class, excludes rejected, deduplicates re-saves, and validates --min/--days', () => {
+		write(work, 'src/other.ts', 'changed\n');
+		const finding = (id, cls, outcome, path, title) => ({ id, reviewer: 'correctness', severity: 'should', outcome, class: cls, path, title });
+		state(work, 'save', '--verdict', 'fix', '--findings', findings([
+			finding('a-1', 'swallowed-error', 'open', 'src/a.ts', 'empty catch in load'),
+			finding('b-1', 'missing-null-check', 'fixed', 'src/b.ts', 'null user'),
+			finding('c-1', 'zz-rare', 'open', 'src/c.ts', 'rare'),
+			{ id: 'd-1', reviewer: 'tests', severity: 'nit', outcome: 'fixed', title: 'no class' },
+		]));
+		// Re-saving a-1 as fixed on the same branch collapses into 1 finding; rejected a-3 is excluded.
+		state(work, 'save', '--verdict', 'ready', '--findings', findings([
+			finding('a-1', 'swallowed-error', 'fixed', 'src/a.ts', 'empty catch in load'),
+			finding('a-2', 'swallowed-error', 'preexisting', 'src/a.ts', 'empty catch in save'),
+			finding('a-3', 'swallowed-error', 'rejected', 'src/z.ts', 'false positive'),
+			finding('a-4', 'swallowed-error', 'fixed', 'src/y.ts', 'empty catch in sync'),
+			finding('b-2', 'missing-null-check', 'declined', 'src/b.ts', 'null team'),
+		]));
+		const result = state(work, 'classes');
+		assert.equal(result.status, 0);
+		assert.equal(result.stdout, [
+			'finding classes seen 2+ times: 2',
+			'',
+			'swallowed-error: 3 findings (fixed 2, preexisting 1)',
+			'  paths: src/a.ts, src/y.ts',
+			'  - empty catch in sync',
+			'  - empty catch in save',
+			'  - empty catch in load',
+			'',
+			'missing-null-check: 2 findings (fixed 1, declined 1)',
+			'  paths: src/b.ts',
+			'  - null team',
+			'  - null user',
+			'',
+		].join('\n'));
+		const all = state(work, 'classes', '--min', '1').stdout;
+		assert.match(all, /classes seen 1\+ times: 3/);
+		assert.ok(all.indexOf('missing-null-check') < all.indexOf('zz-rare'), 'ties sort by name');
+		assert.equal(state(work, 'classes', '--min', '0').status, 2);
+		assert.equal(state(work, 'classes', '--min', 'two').status, 2);
+		assert.equal(state(work, 'classes', '--days', 'abc').status, 2);
+		assert.equal(state(work, 'stats', '--days', '0').status, 2);
+		assert.equal(state(work, 'stats', '--days', '-5').status, 2);
+	});
+
+	test('classes ties sort by name and --days drops old rows and bad lines', () => {
+		mkdirSync(dirname(history()), { recursive: true });
+		const old = '2000-01-01T00:00:00Z';
+		const now = new Date().toISOString();
+		const row = (time, cls) => JSON.stringify({ time, id: 'x', reviewer: 'r', severity: 'nit', outcome: 'open', class: cls });
+		appendFileSync(history(), [row(now, 'beta'), row(now, 'beta'), row(now, 'alpha'), row(now, 'alpha'), row(old, 'beta'), 'not json', row(now, 'Bad Class'), row(now, 'Bad Class')].join('\n') + '\n');
+		const all = state(work, 'classes').stdout;
+		assert.match(all, /^beta: 3 findings/m);
+		assert.ok(all.indexOf('beta:') < all.indexOf('alpha:'));
+		assert.doesNotMatch(all, /Bad Class/);
+		const recent = state(work, 'classes', '--days', '30').stdout;
+		assert.ok(recent.indexOf('alpha: 2') < recent.indexOf('beta: 2'), 'equal counts sort by name');
+	});
+});
+
+describe('save-verify and check-verify', () => {
+	const verifyRecord = () => JSON.parse(readFileSync(join(work, '.git', 'hstack', 'verify.json'), 'utf8'));
+
+	test('check-verify reports missing without a record', () => {
+		const result = state(work, 'check-verify');
+		assert.equal(result.status, 1);
+		assert.match(result.stderr, /missing: no live verification recorded/);
+	});
+
+	test('a pass is fresh, shares the review fingerprint, and goes stale after an edit', () => {
+		write(work, 'src/other.ts', 'changed\n');
+		const saved = state(work, 'save-verify', '--verdict', 'pass', '--skill', 'run', '--notes', 'clicked through login');
+		assert.equal(saved.status, 0, saved.stderr);
+		const record = verifyRecord();
+		assert.deepEqual(Object.keys(record), ['version', 'base', 'mergeBase', 'fingerprint', 'verdict', 'skill', 'notes', 'savedAt']);
+		assert.equal(record.base, 'origin/main');
+		assert.equal(record.mergeBase, git(work, 'merge-base', 'HEAD', 'origin/main').trim());
+		assert.equal(record.skill, 'run');
+		assert.equal(record.notes, 'clicked through login');
+		assert.equal(state(work, 'save', '--verdict', 'ready').status, 0);
+		assert.equal(JSON.parse(readFileSync(join(work, '.git', 'hstack', 'preflight.json'), 'utf8')).fingerprint, record.fingerprint, 'same fingerprint as save');
+
+		const fresh = state(work, 'check-verify');
+		assert.equal(fresh.status, 0, fresh.stderr);
+		assert.match(fresh.stdout, /fresh pass verification .* \(run\)/);
+
+		git(work, 'commit', '-qam', 'feature');
+		assert.equal(state(work, 'check-verify').status, 0, 'commit keeps it fresh');
+		write(work, 'src/other.ts', 'changed again\n');
+		const stale = state(work, 'check-verify');
+		assert.equal(stale.status, 1);
+		assert.match(stale.stderr, /stale: the change differs from the pass verification/);
+	});
+
+	test('pass-notes passes, fail does not, and an unknown verdict is a usage error', () => {
+		write(work, 'src/other.ts', 'changed\n');
+		assert.equal(state(work, 'save-verify', '--verdict', 'pass-notes', '--notes', 'slow first paint').status, 0);
+		assert.equal(state(work, 'check-verify').status, 0);
+		assert.equal(verifyRecord().skill, null);
+
+		assert.equal(state(work, 'save-verify', '--verdict', 'fail', '--notes', 'button does nothing').status, 0);
+		const failed = state(work, 'check-verify');
+		assert.equal(failed.status, 1);
+		assert.match(failed.stderr, /fail: latest verification verdict is fail \(button does nothing\)/);
+
+		const bad = state(work, 'save-verify', '--verdict', 'ready');
+		assert.equal(bad.status, 2);
+		assert.match(bad.stderr, /--verdict must be one of pass, pass-notes, fail/);
+		assert.equal(verifyRecord().verdict, 'fail', 'a refused save keeps the previous record');
+	});
+
+	test('verification records are per worktree', () => {
+		const other = join(root, 'other');
+		git(work, 'worktree', 'add', '-q', '-b', 'two', other, 'origin/main');
+		write(other, 'g.txt', 'y\n');
+		assert.equal(state(other, 'save-verify', '--verdict', 'pass').status, 0);
+		assert.equal(state(other, 'check-verify').status, 0);
+		assert.match(state(work, 'check-verify').stderr, /missing/);
 	});
 });

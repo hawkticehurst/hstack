@@ -9,6 +9,10 @@
 //   preflight-state save --verdict ready|fix|rethink [--mode M] [--rounds N] [--findings FILE]
 //   preflight-state check                exit 0 only when a ready review matches the current change
 //   preflight-state stats [--days N]     per-reviewer outcomes from this repository's review history
+//   preflight-state classes [--min N] [--days N]
+//                                        finding classes seen at least N times (default 2) in the history
+//   preflight-state save-verify --verdict pass|pass-notes|fail [--skill NAME] [--notes TEXT]
+//   preflight-state check-verify         exit 0 only when a passing live verification matches the current change
 //
 // Every command accepts --base <ref> (default: origin/HEAD, then origin/main, origin/master, main, master).
 //
@@ -20,9 +24,15 @@
 //
 // The latest review lives at `git rev-parse --git-path hstack/preflight.json` (one per
 // worktree). Finding outcomes are appended to hstack/preflight-history.jsonl in the
-// common git directory, shared by every worktree of the repository.
+// common git directory, shared by every worktree of the repository. A finding may carry
+// a `class` slug (lowercase kebab-case, such as `missing-null-check`) and a `path`, so
+// `classes` can show which kinds of problems keep coming back. Outcome `preexisting`
+// marks a real problem the change did not introduce.
 //
-// Exit codes: 0 success (check: Fresh and ready), 1 check failed, 2 usage or git error.
+// The latest live verification lives at `git rev-parse --git-path hstack/verify.json`,
+// keyed by the same fingerprint as the review, so any later edit makes it stale.
+//
+// Exit codes: 0 success (check, check-verify: Fresh and passing), 1 check failed, 2 usage or git error.
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -36,7 +46,9 @@ const LARGE_FILE_LINES = 1000;
 // Files already over the limit are reported only when they grow by at least this much.
 const LARGE_FILE_GROWTH = 50;
 const VERDICTS = ['ready', 'fix', 'rethink'];
-const OUTCOMES = ['fixed', 'open', 'declined', 'rejected'];
+const OUTCOMES = ['fixed', 'open', 'declined', 'rejected', 'preexisting'];
+const VERIFY_VERDICTS = ['pass', 'pass-notes', 'fail'];
+const CLASS_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SEVERITIES = ['blocker', 'should', 'nit'];
 const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|fixtures?)\/|[._-](test|spec)\.[^/]+$/;
 
@@ -231,6 +243,7 @@ function gates(baseRef) {
 }
 
 const statePath = () => resolve(git(['rev-parse', '--git-path', 'hstack/preflight.json']).trim());
+const verifyPath = () => resolve(git(['rev-parse', '--git-path', 'hstack/verify.json']).trim());
 const historyPath = () => join(resolve(git(['rev-parse', '--git-common-dir']).trim()), 'hstack', 'preflight-history.jsonl');
 
 function loadFindings(path) {
@@ -259,6 +272,12 @@ function loadFindings(path) {
 		}
 		if (!OUTCOMES.includes(item.outcome)) {
 			throw new Failure(`finding ${item.id}: outcome must be one of ${OUTCOMES.join(', ')}`);
+		}
+		if (item.class != null && (typeof item.class !== 'string' || !CLASS_SLUG.test(item.class))) {
+			throw new Failure(`finding ${item.id}: class must be a lowercase kebab-case slug, such as missing-null-check`);
+		}
+		if (item.path != null && typeof item.path !== 'string') {
+			throw new Failure(`finding ${item.id}: path must be a string`);
 		}
 	}
 	return findings;
@@ -297,7 +316,9 @@ function save(baseRef, options) {
 		mkdirSync(dirname(history), { recursive: true });
 		const rows = findings.map(item => {
 			const { id, reviewer, severity, outcome, title = null, reason = null } = item;
-			return JSON.stringify({ time, branch, head: record.head, id, reviewer, severity, outcome, title, reason });
+			// Older rows have no class or path; keep them absent rather than null.
+			const extra = { ...(item.class != null && { class: item.class }), ...(item.path && { path: item.path }) };
+			return JSON.stringify({ time, branch, head: record.head, id, reviewer, severity, outcome, title, reason, ...extra });
 		});
 		appendFileSync(history, rows.join('\n') + '\n');
 	}
@@ -324,13 +345,62 @@ function check(baseRef) {
 	return `fresh ready review from ${record.time} (${record.mode}, ${record.rounds} rounds)`;
 }
 
-function stats(days) {
+function saveVerify(baseRef, options) {
+	if (!VERIFY_VERDICTS.includes(options.verdict)) {
+		throw new Failure(`--verdict must be one of ${VERIFY_VERDICTS.join(', ')}`);
+	}
+	const base = mergeBase(baseRef);
+	const record = {
+		version: 1,
+		base: baseRef,
+		mergeBase: base,
+		fingerprint: fingerprint(base),
+		verdict: options.verdict,
+		skill: options.skill ?? null,
+		notes: options.notes ?? null,
+		savedAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+	};
+	const path = verifyPath();
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(path, JSON.stringify(record, null, 2) + '\n');
+	return `saved ${record.verdict} verification of ${record.fingerprint} to ${path}`;
+}
+
+function checkVerify(baseRef) {
+	const path = verifyPath();
+	if (!existsSync(path)) {
+		throw new Failure('missing: no live verification recorded for this worktree', 1);
+	}
+	let record;
+	try {
+		record = JSON.parse(readFileSync(path, 'utf8'));
+	} catch {
+		throw new Failure(`missing: unreadable verification record at ${path}`, 1);
+	}
+	if (record.fingerprint !== fingerprint(mergeBase(baseRef))) {
+		throw new Failure(`stale: the change differs from the ${record.verdict} verification of ${record.savedAt}`, 1);
+	}
+	if (record.verdict !== 'pass' && record.verdict !== 'pass-notes') {
+		throw new Failure(`fail: latest verification verdict is ${record.verdict}${record.notes ? ` (${record.notes})` : ''}`, 1);
+	}
+	return `fresh ${record.verdict} verification from ${record.savedAt}${record.skill ? ` (${record.skill})` : ''}`;
+}
+
+/** History rows in time range, or undefined when there is no history file. Unparseable lines are skipped. */
+function historyRows(days) {
+	let since;
+	if (days !== undefined) {
+		const parsed = Number(days);
+		if (!Number.isFinite(parsed) || parsed <= 0) {
+			throw new Failure('--days must be a positive number');
+		}
+		since = Date.now() - parsed * 86_400_000;
+	}
 	const history = historyPath();
 	if (!existsSync(history)) {
-		return 'no review history yet';
+		return undefined;
 	}
-	const since = days ? Date.now() - Number(days) * 86_400_000 : undefined;
-	const counts = new Map();
+	const rows = [];
 	for (const line of readFileSync(history, 'utf8').split('\n')) {
 		let row;
 		try {
@@ -338,9 +408,21 @@ function stats(days) {
 		} catch {
 			continue;
 		}
-		if (since && !(Date.parse(row.time) >= since)) {
+		if (!row || typeof row !== 'object' || (since && !(Date.parse(row.time) >= since))) {
 			continue;
 		}
+		rows.push(row);
+	}
+	return rows;
+}
+
+function stats(days) {
+	const rows = historyRows(days);
+	if (!rows) {
+		return 'no review history yet';
+	}
+	const counts = new Map();
+	for (const row of rows) {
 		for (const name of String(row.reviewer || 'unknown').split(',')) {
 			const reviewer = name.trim();
 			const outcomes = counts.get(reviewer) ?? {};
@@ -352,17 +434,82 @@ function stats(days) {
 		return 'no findings in range';
 	}
 	const total = outcomes => Object.values(outcomes).reduce((a, b) => a + b, 0);
-	const lines = [`${'reviewer'.padEnd(16)} ${'total'.padStart(5)} ${'fixed'.padStart(6)} ${'open'.padStart(5)} ${'declined'.padStart(8)} ${'rejected'.padStart(8)} ${'valid'.padStart(6)}`];
+	const lines = [`${'reviewer'.padEnd(16)} ${'total'.padStart(5)} ${'fixed'.padStart(6)} ${'open'.padStart(5)} ${'declined'.padStart(8)} ${'rejected'.padStart(8)} ${'preexist'.padStart(8)} ${'valid'.padStart(6)}`];
 	for (const [reviewer, outcomes] of [...counts].sort((a, b) => total(b[1]) - total(a[1]))) {
 		const n = total(outcomes);
 		const valid = Math.floor((100 * (n - (outcomes.rejected ?? 0))) / n);
 		const cell = (key, width) => String(outcomes[key] ?? 0).padStart(width);
-		lines.push(`${reviewer.padEnd(16)} ${String(n).padStart(5)} ${cell('fixed', 6)} ${cell('open', 5)} ${cell('declined', 8)} ${cell('rejected', 8)} ${`${valid}%`.padStart(6)}`);
+		lines.push(`${reviewer.padEnd(16)} ${String(n).padStart(5)} ${cell('fixed', 6)} ${cell('open', 5)} ${cell('declined', 8)} ${cell('rejected', 8)} ${cell('preexisting', 8)} ${`${valid}%`.padStart(6)}`);
 	}
 	return lines.join('\n');
 }
 
-const COMMANDS = ['base', 'size', 'gates', 'snapshot', 'delta', 'save', 'check', 'stats'];
+const RECENT_TITLES = 3;
+
+function classes(options) {
+	const min = Number(options.min ?? 2);
+	if (!Number.isInteger(min) || min < 1) {
+		throw new Failure('--min must be a positive integer');
+	}
+	const rows = historyRows(options.days);
+	if (!rows) {
+		return 'no review history yet';
+	}
+	// Collapse re-saves of the same finding on the same branch to its latest outcome,
+	// and drop rejected findings so false positives never count as recurring smells.
+	const deduped = [];
+	const byKey = new Map();
+	for (const row of rows) {
+		if (typeof row.class !== 'string' || !CLASS_SLUG.test(row.class)) {
+			continue;
+		}
+		if (row.branch) {
+			const key = `${row.branch}\0${row.class}\0${row.id ?? ''}\0${row.path ?? ''}\0${row.title ?? ''}`;
+			const existing = byKey.get(key);
+			if (existing !== undefined) {
+				deduped[existing] = row;
+				continue;
+			}
+			byKey.set(key, deduped.length);
+		}
+		deduped.push(row);
+	}
+	const groups = new Map();
+	for (const row of deduped) {
+		if (row.outcome === 'rejected') {
+			continue;
+		}
+		const group = groups.get(row.class) ?? { count: 0, outcomes: {}, paths: new Set(), titles: [] };
+		group.count++;
+		group.outcomes[row.outcome] = (group.outcomes[row.outcome] ?? 0) + 1;
+		if (row.path) {
+			group.paths.add(row.path);
+		}
+		if (row.title) {
+			group.titles.push(row.title);
+		}
+		groups.set(row.class, group);
+	}
+	const kept = [...groups].filter(([, group]) => group.count >= min).sort((a, b) => b[1].count - a[1].count || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+	if (!kept.length) {
+		return `no finding classes seen ${min}+ times (${groups.size} classes in range)`;
+	}
+	const lines = [`finding classes seen ${min}+ times: ${kept.length}`];
+	for (const [name, group] of kept) {
+		const outcomes = OUTCOMES.filter(key => group.outcomes[key]).map(key => `${key} ${group.outcomes[key]}`);
+		const other = Object.keys(group.outcomes).filter(key => !OUTCOMES.includes(key)).sort().map(key => `${key} ${group.outcomes[key]}`);
+		lines.push('', `${name}: ${group.count} findings (${[...outcomes, ...other].join(', ')})`);
+		if (group.paths.size) {
+			lines.push(`  paths: ${[...group.paths].sort().join(', ')}`);
+		}
+		// The history is append-only, so the last rows are the newest.
+		const recent = [...new Set(group.titles.reverse())].slice(0, RECENT_TITLES);
+		recent.forEach(title => lines.push(`  - ${title}`));
+	}
+	return lines.join('\n');
+}
+
+const COMMANDS = ['base', 'size', 'gates', 'snapshot', 'delta', 'save', 'check', 'stats', 'classes', 'save-verify', 'check-verify'];
 
 function main(argv) {
 	const { values, positionals } = parseArgs({
@@ -375,6 +522,9 @@ function main(argv) {
 			rounds: { type: 'string' },
 			findings: { type: 'string' },
 			days: { type: 'string' },
+			min: { type: 'string' },
+			skill: { type: 'string' },
+			notes: { type: 'string' },
 			help: { type: 'boolean', short: 'h' },
 		},
 	});
@@ -403,6 +553,9 @@ function main(argv) {
 		case 'save': return save(baseRef(), values);
 		case 'check': return check(baseRef());
 		case 'stats': return stats(values.days);
+		case 'classes': return classes(values);
+		case 'save-verify': return saveVerify(baseRef(), values);
+		case 'check-verify': return checkVerify(baseRef());
 	}
 }
 

@@ -34,7 +34,7 @@ Ways to get one, roughly in order:
 8. A differential run: The same input through the old and new version, or two configs.
 9. Last resort: A script that prompts the human for each manual step and captures the answer.
 
-**In microsoft/vscode,** list the repository's `.github/skills/` and drive the loop with the matching skill when one exists, for example `unit-tests` for a focused unit run, `validate-ui-scenario` for workbench UI behavior, `smoke-tests` or `flaky-smoke-tests` for smoke failures, and `fix-ci-failures` for a red build. Read the skill first. Do not assume names or flags from memory.
+**Check repo-local skills first:** List `.agents/skills/`, `.claude/skills/`, and `.github/skills/`, and drive the loop with a matching skill when one exists (for example, in microsoft/vscode: `unit-tests`, `validate-ui-scenario`, `smoke-tests`, `flaky-smoke-tests`, or `fix-ci-failures`). Read the skill first. Do not assume names or flags from memory.
 
 Run the command and paste it with its red output. Then tighten it: Narrow the scope and skip unrelated setup to make it faster, assert the specific symptom, and pin time, seeds, the file system, and the network.
 
@@ -42,7 +42,7 @@ If you cannot build a loop, stop. Say what you tried and [ask the user](../../do
 
 ### Flaky tests
 
-- **Raise the failure rate** instead of waiting for a clean repro. Run the test 50 to 100 times, in parallel, under CPU load. A 50% flake is debuggable. A 1% flake is not yet.
+- **Raise the failure rate** instead of waiting for a clean repro. Run the test 50 to 100 times, in parallel, under CPU load. A 50% flake is debuggable. A 1% flake is not yet. In `@effect/ui` suites, vary render order with `EFFECT_UI_TEST_FLUSH=first|last|<seed>`, and turn a captured `MessageLog` into a deterministic repro with `Story.fromLog`.
 - **Replace guessed delays.** A fixed sleep before a check is a race. Wait for the actual condition (the event fired, the state is reached, the element is visible) with a timeout and a clear message. Keep a fixed delay only when the test is about timing itself, such as a debounce, and comment why that number.
 - **Find the polluter.** When a test passes alone but fails in the suite, an earlier test leaks state: A file, a global, a registered listener, an undisposed object. Run the tests before it in halves, checking for the leak after each half, until one test remains.
 
@@ -63,7 +63,7 @@ A hypothesis without a prediction is a hunch. Sharpen it or drop it. Show the ra
 ## 4. Probe
 
 - Each probe tests one prediction. Change one variable at a time.
-- Prefer a debugger or breakpoint over logs. Put logs only at the boundaries that separate hypotheses.
+- Prefer a debugger or breakpoint over logs. Put logs only at the boundaries that separate hypotheses. When `@effect/ui-devtools` MCP is connected, read `get_chain`, `diff_state`, and `get_state` before adding temporary logs.
 - Tag every temporary log with one tag for this session, such as `[DEBUG-7f3a]`, so `git grep -n "DEBUG-7f3a"` finds every one.
 - For performance, measure a baseline first (a timer, a CPU profile, a heap snapshot, or the repository's profiling skills), then bisect. Logs are the wrong tool for speed.
 
@@ -73,7 +73,7 @@ Before you fix anything, write the causal chain from trigger to symptom, each st
 
 1. **Find the seam.** A good seam exercises the bug the way it happens at the real call site. If the only test you could write is too shallow to reproduce it, do not write one that gives false confidence. Report the missing seam as a finding.
 2. **Write the test** from the minimal repro and watch it fail for the right reason.
-3. **Fix the root cause,** not the place the symptom shows up. Make one change, with no drive-by refactors.
+3. **Fix the root cause,** not the place the symptom shows up. Follow [build standards](../../docs/standards.md) and make one change, with no drive-by refactors.
 4. **Watch it pass.** Rerun the original, unminimized loop and the focused tests around the change.
 
 A **divergent fix** reverses a deliberate contract: A test that asserts the current behavior on purpose, a documented default, or a product decision. Do not edit that test to make it pass. Stop and ask the user. A fix that restores the intended behavior can proceed.
