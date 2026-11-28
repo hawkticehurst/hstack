@@ -4,6 +4,12 @@ Agent skills that make coding agents check their work, cut what isn't needed, an
 
 ## Skills
 
+### Entrypoint
+
+| Skill | Use it to |
+|---|---|
+| [`flow`](skills/flow/SKILL.md) | Single entrypoint: Give it any prompt and it inspects the repo state, picks the smallest chain of hstack skills for the job, and runs them in order. Manual only. |
+
 ### Build and debug
 
 | Skill | Use it to |
