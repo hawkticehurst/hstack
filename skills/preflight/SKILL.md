@@ -1,13 +1,13 @@
 ---
 name: preflight
-description: "Use before opening or updating a pull request, or when the user says 'preflight', 'preflight quick', 'preflight deep', or asks for a local review of their change. Reviews the whole branch diff with parallel reviewers, fixes what holds up, and records the fresh review that the cpr skill requires."
+description: "Use before opening or updating a pull request, or when the user says 'preflight', 'preflight quick', 'preflight deep', or asks for a local review of their change. Reviews the whole branch diff with parallel reviewers, fixes what holds up, and records the fresh review that the visual-pr skill requires."
 argument-hint: "[quick|deep] [report] [cross] [issue URL or number] [--base <ref>]"
 user-invocable: true
 ---
 
 # preflight
 
-Review the current change locally, fix what holds up, and loop until it is ready for a PR. The [cpr](../cpr/SKILL.md) skill pushes only when a fresh `ready` record from this skill covers the exact change. For the shape-deciding subset to apply *before* writing code, see [build standards](../../docs/standards.md).
+Review the current change locally, fix what holds up, and loop until it is ready for a PR. The [visual-pr](../visual-pr/SKILL.md) skill pushes only when a fresh `ready` record from this skill covers the exact change. For the shape-deciding subset to apply *before* writing code, see [build standards](../../docs/standards.md).
 
 ## Arguments
 
@@ -126,7 +126,7 @@ After the last edit, run `<preflight-state> classes --min 1` first so you reuse 
 <preflight-state> save --verdict <ready|fix|rethink> --mode <quick|standard|deep> --rounds <n> --findings <ledger path>
 ```
 
-The verdict is `ready` only when no `blocker` or `should` remains open. In `report` mode, still save the record, so a clean `ready` result counts for the cpr skill. Run `<preflight-state> classes --min 2` to surface recurring `class` slugs across reviews in `preflight-history.jsonl`. The record goes stale as soon as the change is edited, so save it last.
+The verdict is `ready` only when no `blocker` or `should` remains open. In `report` mode, still save the record, so a clean `ready` result counts for the visual-pr skill. Run `<preflight-state> classes --min 2` to surface recurring `class` slugs across reviews in `preflight-history.jsonl`. The record goes stale as soon as the change is edited, so save it last.
 
 ## 7. Report
 
@@ -158,7 +158,7 @@ In `report` mode, nothing is fixed yet, so call the first list **What I would fi
 
 A reviewer that failed or returned nothing did not approve the change. Say which ones.
 
-The fixes stay in the working tree. Committing, pushing, and opening the PR belong to the user or the cpr skill.
+The fixes stay in the working tree. Committing, pushing, and opening the PR belong to the user or the visual-pr skill.
 
 ## Applying a report
 
@@ -168,4 +168,4 @@ When the user approves fixes after a `report` run ("apply", "yes, make these cha
 2. Apply the approved findings as in step 4, and mark the rest `declined` with the user's reason.
 3. Re-review the fixes as in step 5, record the result as in step 6, and report as in step 7.
 
-The new record replaces the report-mode one, so cpr sees the fixed change.
+The new record replaces the report-mode one, so visual-pr sees the fixed change.

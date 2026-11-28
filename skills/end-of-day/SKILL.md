@@ -33,7 +33,7 @@ screenshots in this skill, and never run the
 [comparison screenshot skill](../comparison-screenshot/SKILL.md) just to produce
 this report. The image embedded in the pull request description is the source of
 truth: The [comparison screenshot skill](../comparison-screenshot/SKILL.md)
-makes it, the [cpr skill](../cpr/SKILL.md) embeds it under **Screenshots**, and
+makes it, the [visual-pr skill](../visual-pr/SKILL.md) embeds it under **Screenshots**, and
 this skill downloads it unchanged.
 
 ## Procedure

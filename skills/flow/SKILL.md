@@ -35,7 +35,7 @@ Choose the narrowest path that fits. Skip design and exploration skills when the
 | Cut bloat on the current branch | [trim](../trim/SKILL.md) |
 | Review the current branch locally | [preflight](../preflight/SKILL.md) (`quick`, standard, `deep`, or `report`) |
 | Review someone else's PR (PR URL/number on another branch) | [review-pr](../review-pr/SKILL.md) |
-| Open or update a PR for the current branch | [cpr](../cpr/SKILL.md) |
+| Open or update a PR for the current branch | [visual-pr](../visual-pr/SKILL.md) |
 | Drive an open PR to ready-to-merge (CI, review threads, rebases) | [babysit](../babysit/SKILL.md) (or [modernize](../modernize/SKILL.md) if stale/outdated) |
 | Visual Before/After comparison image | [comparison-screenshot](../comparison-screenshot/SKILL.md) |
 | Sweep existing tests for low-value tests | [test-audit](../test-audit/SKILL.md) |
@@ -46,7 +46,7 @@ Choose the narrowest path that fits. Skip design and exploration skills when the
 | Restate the last answer in plain words | [plain](../plain/SKILL.md) |
 | No chain fits (question, explanation, or small lookup) | Answer or do the task directly without forcing a skill |
 
-Add [comparison-screenshot](../comparison-screenshot/SKILL.md) before [cpr](../cpr/SKILL.md) when the change alters visible UI.
+Add [comparison-screenshot](../comparison-screenshot/SKILL.md) before [visual-pr](../visual-pr/SKILL.md) when the change alters visible UI.
 
 If the prompt is genuinely ambiguous between two very different chains (for example, exploring product directions with `distill`/`shape` versus coding directly, or interactive build versus unattended `ship`), ask one short question ([asking the user](../../docs/harnesses.md#asking-the-user)) with your recommended chain first.
 
@@ -54,8 +54,8 @@ If the prompt is genuinely ambiguous between two very different chains (for exam
 
 Invoking `flow` grants routing, not automatic permission for external or hard-to-undo actions:
 
-- Never push, rebase or force-push, open or comment on PRs, create worktrees or sessions, delete tests, or edit skill/instruction repositories ([ship](../ship/SKILL.md), [cpr](../cpr/SKILL.md), [babysit](../babysit/SKILL.md), [modernize](../modernize/SKILL.md), [test-audit](../test-audit/SKILL.md), [work-dispatcher](../work-dispatcher/SKILL.md), [reflect](../reflect/SKILL.md)) unless the user's prompt explicitly asks for that outcome.
-- When an interactive build-and-review chain finishes with `preflight: Ready for PR`, leave changes in the working tree and offer `cpr` as the next step.
+- Never push, rebase or force-push, open or comment on PRs, create worktrees or sessions, delete tests, or edit skill/instruction repositories ([ship](../ship/SKILL.md), [visual-pr](../visual-pr/SKILL.md), [babysit](../babysit/SKILL.md), [modernize](../modernize/SKILL.md), [test-audit](../test-audit/SKILL.md), [work-dispatcher](../work-dispatcher/SKILL.md), [reflect](../reflect/SKILL.md)) unless the user's prompt explicitly asks for that outcome.
+- When an interactive build-and-review chain finishes with `preflight: Ready for PR`, leave changes in the working tree and offer `visual-pr` as the next step.
 - Never merge a PR or push directly to the default branch.
 
 ## 4. Announce and run

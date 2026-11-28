@@ -32,11 +32,11 @@ Agent skills that make coding agents check their work, cut what isn't needed, an
 
 | Skill | Use it to |
 |---|---|
-| [`cpr`](skills/cpr/SKILL.md) | Create or update the PR, with comparison screenshots for visual changes. Pushes only with a fresh `ready` preflight record, unless you pass `skip-review "<reason>"`. Manual only. |
+| [`visual-pr`](skills/visual-pr/SKILL.md) | Create or update the PR, with comparison screenshots for visual changes. Pushes only with a fresh `ready` preflight record, unless you pass `skip-review "<reason>"`. Manual only. |
 | [`comparison-screenshot`](skills/comparison-screenshot/SKILL.md) | Build the standard Before/After composite image from two authentic captures. |
 | [`babysit`](skills/babysit/SKILL.md) | Drive an open PR to ready-to-merge through CI, Copilot code review and other bots, human review, and base-branch moves. Never merges. |
 | [`modernize`](skills/modernize/SKILL.md) | Bring a stale PR up to date, or recommend reworking or closing it. Manual only. |
-| [`ship`](skills/ship/SKILL.md) | Run the whole chain unattended: Finish, prove, preflight, cpr, babysit. Stops at ready to merge. Manual only. |
+| [`ship`](skills/ship/SKILL.md) | Run the whole chain unattended: Finish, prove, preflight, visual-pr, babysit. Stops at ready to merge. Manual only. |
 
 ### Sessions and meta
 
@@ -59,7 +59,7 @@ Agent skills that make coding agents check their work, cut what isn't needed, an
 | [`distill`](skills/distill/SKILL.md) | Reduce a large, growing pile of product context (docs, issues, research, chats, data, code) to evidence-backed primitives: Needs, audiences, words, objects, concepts, constraints, assumptions, principles, and open questions. Rerun it as material arrives. |
 | [`shape`](skills/shape/SKILL.md) | Turn a distilled problem into three to five genuinely different design directions, help you choose, and write a prototype brief for each pick. |
 
-The usual flow for a change: Build it (with `diagnose` for bugs), `preflight`, `cpr`, `babysit`, then a human merges. `ship` runs that chain on its own. For a design problem: `distill` (again whenever new material arrives), `shape`, prototype, then add what testing taught you back into `distill`.
+The usual flow for a change: Build it (with `diagnose` for bugs), `preflight`, `visual-pr`, `babysit`, then a human merges. `ship` runs that chain on its own. For a design problem: `distill` (again whenever new material arrives), `shape`, prototype, then add what testing taught you back into `distill`.
 
 ## Install
 
@@ -88,7 +88,7 @@ After installing, remove any same-named copies from personal skill folders (`~/.
 
 ## The review record
 
-`preflight` saves a record when it finishes, in `.git/hstack/preflight.json` for each worktree, so it is never committed. The record holds a fingerprint of every changed path's mode and contents on both the base side and the working tree. Committing, or rebasing onto a base that did not touch those files, keeps it fresh. Any edit makes it stale. `cpr` runs `preflight-state check` before it pushes.
+`preflight` saves a record when it finishes, in `.git/hstack/preflight.json` for each worktree, so it is never committed. The record holds a fingerprint of every changed path's mode and contents on both the base side and the working tree. Committing, or rebasing onto a base that did not touch those files, keeps it fresh. Any edit makes it stale. `visual-pr` runs `preflight-state check` before it pushes.
 
 Each finding's outcome is appended to `.git/hstack/preflight-history.jsonl`. To see which reviewers earn their keep:
 

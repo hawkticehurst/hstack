@@ -60,7 +60,7 @@ Keep it to about one screen. Use this shape and drop empty sections:
 1. <first concrete action>
 
 ## Skills to use next
-- <hstack skill name>: <when, for example preflight before the PR, then cpr>
+- <hstack skill name>: <when, for example preflight before the PR, then visual-pr>
 
 ## Authority
 <what the user allowed, such as pushing this branch, and what they did not>

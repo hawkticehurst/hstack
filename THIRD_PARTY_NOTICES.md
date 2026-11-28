@@ -9,7 +9,7 @@ hstack adapts ideas and some text from the projects below. Each is used under th
 - `skills/babysit/scripts/pr-wait.mjs` is ported from `skills/babysit-pr/scripts/pr-wait` (Python) and modified to wait for Copilot code review, add `--review-bots`, and block `ready` on requested changes.
 - `skills/babysit`, `skills/ship`, and `skills/modernize` adapt `babysit-pr`, `leaving-pr-comments`, `full-send` / `full-stop`, and `modernize`.
 - `skills/preflight` adapts the round budget, ledger, and scope discipline of `sol-loop`.
-- `skills/cpr` adapts title and description guidance from `file-pr`.
+- `skills/visual-pr` adapts title and description guidance from `file-pr`.
 
 ```
 MIT License
@@ -103,7 +103,7 @@ SOFTWARE.
 
 <https://github.com/rwoll/mono-oss>
 
-- `skills/cpr` adapts title, "leave out", and length guidance from the `pr-descriptions` skill.
+- `skills/visual-pr` adapts title, "leave out", and length guidance from the `pr-descriptions` skill.
 - `skills/comparison-screenshot/scripts/compose.mjs` uses the `problem` and `success` tone colors of `@rwoll/annotate` for its highlight boxes.
 
 ```
@@ -139,7 +139,7 @@ SOFTWARE.
 - `skills/plain` adapts `wait-what`.
 - `skills/reflect` draws on `retro` and `writing-for-agents`.
 - `skills/distill` draws on `wayfinder` (the topic map as an index of decisions; open questions as a frontier) and adapts the glossary rules of `domain-modeling`'s `GLOSSARY-FORMAT.md` (pick one word and list the others to avoid; define what a term is).
-- `skills/cpr` draws on the "merge danger" line in `pr`.
+- `skills/visual-pr` draws on the "merge danger" line in `pr`.
 
 ```
 MIT License

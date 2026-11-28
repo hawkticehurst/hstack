@@ -7,7 +7,7 @@ user-invocable: true
 
 # Create a Comparison Screenshot
 
-Create one polished side-by-side comparison image from authentic Before and After UI captures. This skill owns the shared capture, composition, typography, color, geometry, preservation, and inspection standard used by [work-dispatcher](../work-dispatcher/SKILL.md) and [cpr](../cpr/SKILL.md).
+Create one polished side-by-side comparison image from authentic Before and After UI captures. This skill owns the shared capture, composition, typography, color, geometry, preservation, and inspection standard used by [work-dispatcher](../work-dispatcher/SKILL.md) and [visual-pr](../visual-pr/SKILL.md).
 
 ## Capture Requirements
 

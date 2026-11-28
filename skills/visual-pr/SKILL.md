@@ -1,6 +1,6 @@
 ---
-name: cpr
-description: "Use when the user invokes cpr to create or update the pull request for the current branch. Produces a concise, user-focused PR with comparison screenshots for visual changes, after a fresh preflight review."
+name: visual-pr
+description: "Use when the user invokes visual-pr to create or update the pull request for the current branch. Produces a concise, user-focused PR with comparison screenshots for visual changes, after a fresh preflight review."
 argument-hint: Optional "draft", skip-review "<reason>", PR title, issue, or reviewer context
 user-invocable: true
 disable-model-invocation: true
