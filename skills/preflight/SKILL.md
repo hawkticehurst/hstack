@@ -42,6 +42,7 @@ Choose the reviewers, then announce the choice in one line each, including why a
 | correctness | [reviewers/correctness.md](reviewers/correctness.md) | `bug-N` | always |
 | tests-and-scope | [reviewers/tests-and-scope.md](reviewers/tests-and-scope.md) | `test-N` | always |
 | ui | [reviewers/ui.md](reviewers/ui.md) | `ui-N` | when the diff changes rendered UI: CSS, markup, components, menus, keybindings, hovers, theme colors, focus, or in microsoft/vscode a `browser/` or `electron-browser/` file that touches the DOM or UI services |
+| effect | [reviewers/effect.md](reviewers/effect.md) | `fx-N` | when the repository depends on `effect` or `@effect/ui` |
 | skeptic | [reviewers/skeptic.md](reviewers/skeptic.md) | `skeptic-N` | `deep` |
 | correctness-2 | [reviewers/correctness.md](reviewers/correctness.md) | `bug2-N` | `deep` |
 

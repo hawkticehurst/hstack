@@ -42,7 +42,7 @@ If you cannot build a loop, stop. Say what you tried and [ask the user](../../do
 
 ### Flaky tests
 
-- **Raise the failure rate** instead of waiting for a clean repro. Run the test 50 to 100 times, in parallel, under CPU load. A 50% flake is debuggable. A 1% flake is not yet.
+- **Raise the failure rate** instead of waiting for a clean repro. Run the test 50 to 100 times, in parallel, under CPU load. A 50% flake is debuggable. A 1% flake is not yet. In `@effect/ui` suites, vary render order with `EFFECT_UI_TEST_FLUSH=first|last|<seed>`, and turn a captured `MessageLog` into a deterministic repro with `Story.fromLog`.
 - **Replace guessed delays.** A fixed sleep before a check is a race. Wait for the actual condition (the event fired, the state is reached, the element is visible) with a timeout and a clear message. Keep a fixed delay only when the test is about timing itself, such as a debounce, and comment why that number.
 - **Find the polluter.** When a test passes alone but fails in the suite, an earlier test leaks state: A file, a global, a registered listener, an undisposed object. Run the tests before it in halves, checking for the leak after each half, until one test remains.
 
@@ -63,7 +63,7 @@ A hypothesis without a prediction is a hunch. Sharpen it or drop it. Show the ra
 ## 4. Probe
 
 - Each probe tests one prediction. Change one variable at a time.
-- Prefer a debugger or breakpoint over logs. Put logs only at the boundaries that separate hypotheses.
+- Prefer a debugger or breakpoint over logs. Put logs only at the boundaries that separate hypotheses. When `@effect/ui-devtools` MCP is connected, read `get_chain`, `diff_state`, and `get_state` before adding temporary logs.
 - Tag every temporary log with one tag for this session, such as `[DEBUG-7f3a]`, so `git grep -n "DEBUG-7f3a"` finds every one.
 - For performance, measure a baseline first (a timer, a CPU profile, a heap snapshot, or the repository's profiling skills), then bisect. Logs are the wrong tool for speed.
 

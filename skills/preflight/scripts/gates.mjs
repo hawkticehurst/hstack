@@ -9,15 +9,18 @@
 const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|fixtures?)\/|[._-](test|spec)\.[^/]+$/;
 const SNAPSHOT_PATH = /(^|\/)__snapshots__\/|\.(snap|golden)$|(^|\/)testdata\//;
 const CI_PATH = /(^|\/)\.github\/workflows\/|(^|\/)azure-pipelines[^/]*\.ya?ml$|(^|\/)build\/azure-pipelines\/|(^|\/)\.gitlab-ci\.ya?ml$|(^|\/)\.circleci\//;
-const CONFIG_PATH = /(^|\/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|tsconfig[^/]*\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|playwright\.config\.[^/]+|\.mocharc[^/]*|karma\.conf[^/]*|vite\.config\.[cm]?[jt]s|\.oxlintrc[^/]*|oxlint\.config\.[cm]?[jt]s|Cargo\.toml|clippy\.toml|deny\.toml|rust-toolchain(\.toml)?|\.husky\/[^/]+|\.vite-hooks\/[^/]+|lefthook\.ya?ml|\.pre-commit-config\.ya?ml)$/;
+const CONFIG_PATH = /(^|\/)(eslint\.config\.[cm]?[jt]s|\.eslintrc[^/]*|tsconfig[^/]*\.json|jest\.config\.[^/]+|vitest\.config\.[^/]+|playwright\.config\.[^/]+|\.mocharc[^/]*|karma\.conf[^/]*|vite\.config\.[cm]?[jt]s|metro\.config\.[cm]?[jt]s|tstyche\.json|\.oxlintrc[^/]*|oxlint\.config\.[cm]?[jt]s|Cargo\.toml|clippy\.toml|deny\.toml|rust-toolchain(\.toml)?|\.husky\/[^/]+|\.vite-hooks\/[^/]+|lefthook\.ya?ml|\.pre-commit-config\.ya?ml)$/;
 
-const TEST_DECL = /^\s*(test|it|suite|describe|specify)\s*\(/;
-const DISABLED_TEST = /\b(test|it|suite|describe|specify)\.(skip|only)\s*\(|\b(xit|xdescribe|xtest|fit|fdescribe)\s*\(|\.skip\s*\(\s*\)|this\.skip\s*\(|#\[ignore(\s*=[^\]]*)?\]/;
-const ASSERTION = /\bassert(\.\w+)?\s*\(|\bexpect\s*\(|\.should\b/;
+const TEST_DECL = /^\s*(?:(test|it)\.(effect|scoped|live|scopedLive|layer)|(test|it|suite|describe|specify))\s*\(/;
+const DISABLED_TEST = /\b(test|it|suite|describe|specify)(\.(effect|scoped|live|scopedLive))?\.(skip|only)\s*\(|\b(xit|xdescribe|xtest|fit|fdescribe)\s*\(|\.skip\s*\(\s*\)|this\.skip\s*\(|#\[ignore(\s*=[^\]]*)?\]/;
+const ASSERTION = /\bassert(\.\w+)?\s*\(|\bexpect(Exact|Mount|Ignored|Problem)?\s*\(|\.(emitted|sent)\s*\(|\bStory\.(explore|fromLog)\s*\(|\.should\b/;
+const EFFECT_MAKE = /\b(Story|Scene|HtmlScene)\.make\s*\(/;
+const EFFECT_START = /\b(Story|Scene|HtmlScene)\.start\s*\(/;
+const EFFECT_KEEP_PENDING = /\.keepPending\s*\(/;
 const SUPPRESSION = /eslint-disable|oxlint-disable|#!?\[allow\(|@ts-ignore|@ts-expect-error|@ts-nocheck|istanbul ignore|c8 ignore/;
 // A lint rule turned off or down, or type or strict checking disabled, counts only in config paths.
 // `=` covers TOML lint tables such as `[lints.clippy]` in Cargo.toml.
-const RULE_RELAXED = /[:=]\s*["'](off|warn|allow)["']|\btypeCheck:\s*false\b|["']strict["']\s*:\s*false\b/;
+const RULE_RELAXED = /[:=]\s*["'](off|warn|allow)["']|\btypeCheck:\s*false\b|["'](strict|exactOptionalPropertyTypes|noUncheckedIndexedAccess)["']\s*:\s*false\b/;
 const BYPASS = /continue-on-error:\s*true|allow_failure:\s*true/;
 // Shell-level bypasses only count where commands run: CI, hooks, scripts, and package scripts.
 const SHELL_BYPASS = /--no-verify|\|\|\s*true\b|\|\|\s*exit\s+0/;
@@ -26,7 +29,7 @@ const ENV_SNIFF = /process\.env\.(CI|GITHUB_ACTIONS|TF_BUILD|BUILD_BUILDID|JEST_
 const PLACEHOLDER = /throw new Error\(\s*['"`](not implemented|todo|unimplemented)/i;
 const CATCH_OPEN = /catch\s*(\([^)]*\))?\s*\{\s*$/;
 const BLANK_OR_COMMENT = /^\s*(\/\/.*|\/\*.*\*\/\s*)?$/;
-const SWALLOW = /catch\s*(\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*(\{\s*\}|undefined|null|void 0)\s*\)/;
+const SWALLOW = /catch\s*(\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*(\{\s*\}|undefined|null|void 0|\[\])\s*\)|\bEffect\.(ignore|ignoreLogged)\b|\bEffect\.catch(All|Defect|Cause)?\(\s*(\w+|\([^)]*\))\s*=>\s*Effect\.(void\b|succeed\(\s*(undefined|null|void 0|\[\])\s*\))|\bEffect\.orElseSucceed\s*\(/;
 const EXACT_ASSERT = /\b(toBe|toEqual|toStrictEqual|toHaveLength|strictEqual|deepStrictEqual|deepEqual|equal)\s*\(/;
 const LOOSE_ASSERT = /\b(toBeGreaterThan(OrEqual)?|toBeLessThan(OrEqual)?|toBeTruthy|toBeDefined|toBeFalsy|toContain|toMatch|assert\.ok|assert\s*\()\s*\(?/;
 const LOOSER_IF_UP = /timeout|retr(y|ies)|tolerance|epsilon|delta|maxdiff|jitter|slow|wait/i;
@@ -151,6 +154,12 @@ function tagHunk(hunk, changedPaths) {
 		if (loosened) {
 			tag('RH-15?', loosened);
 		}
+		// Replacing Story/Scene.make with .start disables the scope-close end check; keepPending allows overlapping commands.
+		const uncheckedCursor = removed.some(l => EFFECT_MAKE.test(l.text)) && added.find(l => EFFECT_START.test(l.text));
+		if (uncheckedCursor) {
+			tag('RH-15?', uncheckedCursor);
+		}
+		added.filter(l => EFFECT_KEEP_PENDING.test(l.text)).forEach(l => tag('RH-15?', l));
 	}
 	if (kind === 'snapshot') {
 		const owner = /^(.*)\/__snapshots__\/(.+)\.snap$/.exec(hunk.path);

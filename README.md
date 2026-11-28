@@ -17,7 +17,7 @@ Agent skills that make coding agents check their work, cut what isn't needed, an
 
 | Skill | Use it to |
 |---|---|
-| [`preflight`](skills/preflight/SKILL.md) | Review your own change before a PR. Parallel reviewers (trim, architecture, correctness, tests and scope, plus UI when the diff touches UI) review the whole diff; the lead validates every finding, fixes what holds up, re-reviews the fixes, and records the result. Modes: `quick`, `deep`, `cross`, `report`. |
+| [`preflight`](skills/preflight/SKILL.md) | Review your own change before a PR. Parallel reviewers (trim, architecture, correctness, tests and scope, plus UI when the diff touches UI and Effect when the repo uses `effect` or `@effect/ui`) review the whole diff; the lead validates every finding, fixes what holds up, re-reviews the fixes, and records the result. Modes: `quick`, `deep`, `cross`, `report`. |
 | [`trim`](skills/trim/SKILL.md) | Cut bloat: Speculative abstractions, pass-through layers, reimplemented helpers, defensive noise, narrating comments, and test bloat. |
 | [`review-pr`](skills/review-pr/SKILL.md) | Review a teammate's PR with preflight's reviewers in a temporary worktree, and draft comments for you to post. |
 | [`test-audit`](skills/test-audit/SKILL.md) | Sweep a test suite for tests that prove nothing, with an evidence card per candidate. Manual only. |

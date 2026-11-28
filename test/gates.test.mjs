@@ -146,3 +146,50 @@ test('does not tag tightened rules, removed relaxations, or relaxed-looking text
 	assert.equal(result.tagged.length, 0);
 	assert.deepEqual(result.listed.map(l => l.path).sort(), ['Cargo.toml', 'eslint.config.mjs', 'tsconfig.json', 'vite.config.ts']);
 });
+
+test('flags @effect/vitest skipped, focused, and deleted tests', () => {
+	const tags = tagsFor([
+		diff('src/a.story.test.ts', '@@ -1,3 +1,3 @@', "-\tit.effect('saves', () =>", "+\tit.effect.skip('saves', () =>", '\t\tEffect.void);'),
+		diff('src/b.play.test.ts', '@@ -1,3 +1,3 @@', "-\tit.scoped('loads', () =>", "+\tit.scoped.only('loads', () =>", '\t\tEffect.void);'),
+		diff('src/c.scene.test.ts', '@@ -1,3 +1,1 @@', "-\tit.live('runs', () => {", '-\t\treturn Effect.void;', '-\t});'),
+	].join('\n'));
+	assert.deepEqual(tags['src/a.story.test.ts'], ['RH-1']);
+	assert.deepEqual(tags['src/b.play.test.ts'], ['RH-1']);
+	assert.deepEqual(tags['src/c.scene.test.ts'], ['RH-1']);
+});
+
+test('flags removed @effect/ui assertions and relaxed Story/Scene end checks', () => {
+	const tags = tagsFor([
+		diff('src/editor.story.test.ts', '@@ -10,3 +10,2 @@', ' \ts.send(RequestedSave());', '-\ts.expectExact(SaveNote);', ' \ts.resolve(SaveNote, SucceededSaveNote());'),
+		diff('src/editor.scene.test.ts', '@@ -4,2 +4,2 @@', '-\tconst s = yield* HtmlScene.make(NoteEditor, { note });', '+\tconst s = HtmlScene.start(NoteEditor, { note });'),
+		diff('src/race.story.test.ts', '@@ -8,1 +8,2 @@', ' \ts.send(RequestedSave());', '+\ts.keepPending(SaveNote);'),
+		// Brand-new start() for assert.throws is not a downgrade from make().
+		diff('src/throws.scene.test.ts', '@@ -1,1 +1,3 @@', ' a', '+\tconst refused = HtmlScene.start(NotesIndex, {});', '+\tassert.throws(() => refused.drop(pinned, {}));'),
+	].join('\n'));
+	assert.deepEqual(tags['src/editor.story.test.ts'], ['RH-1?']);
+	assert.deepEqual(tags['src/editor.scene.test.ts'], ['RH-15?']);
+	assert.deepEqual(tags['src/race.story.test.ts'], ['RH-15?']);
+	assert.equal(tags['src/throws.scene.test.ts'], undefined);
+});
+
+test('flags Effect error swallowing and disabled Effect UI compiler flags', () => {
+	assert.equal(gateKind('metro.config.ts'), 'config');
+	assert.equal(gateKind('tstyche.json'), 'config');
+	const tags = tagsFor([
+		diff('src/commands.ts', '@@ -1,1 +1,2 @@', ' a', '+const load = save().pipe(Effect.ignore);'),
+		diff('src/worker.ts', '@@ -1,1 +1,2 @@', ' a', '+const run = sync().pipe(Effect.catchAll(() => Effect.void));'),
+		diff('src/fallback.ts', '@@ -1,1 +1,2 @@', ' a', '+const x = fetchDoc().pipe(Effect.orElseSucceed(() => null));'),
+		diff('src/idb.ts', '@@ -1,1 +1,2 @@', ' a', '+const fonts = await restoreFonts().catch(() => []);'),
+		diff('tsconfig.json', '@@ -1,2 +1,2 @@', '-    "exactOptionalPropertyTypes": true,', '+    "exactOptionalPropertyTypes": false,'),
+		diff('packages/core/tsconfig.json', '@@ -1,2 +1,2 @@', '-    "noUncheckedIndexedAccess": true,', '+    "noUncheckedIndexedAccess": false,'),
+		// Proper typed error handling in Effect is not tagged.
+		diff('src/good.ts', '@@ -1,1 +1,2 @@', ' a', '+const run = save().pipe(Effect.catch((e) => Effect.fail(new SaveError({ cause: e }))));'),
+	].join('\n'));
+	assert.deepEqual(tags['src/commands.ts'], ['RH-16']);
+	assert.deepEqual(tags['src/worker.ts'], ['RH-16']);
+	assert.deepEqual(tags['src/fallback.ts'], ['RH-16']);
+	assert.deepEqual(tags['src/idb.ts'], ['RH-16']);
+	assert.deepEqual(tags['tsconfig.json'], ['RH-13c']);
+	assert.deepEqual(tags['packages/core/tsconfig.json'], ['RH-13c']);
+	assert.equal(tags['src/good.ts'], undefined);
+});

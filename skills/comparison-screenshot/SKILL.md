@@ -14,7 +14,7 @@ Create one polished side-by-side comparison image from authentic Before and Afte
 - Capture the real component or product surface, not a hand-built approximation.
 - Before must be an authentic capture of the pre-fix product state, not a mockup or an edited copy of After.
 - Capture Before and After with identical theme, viewport, zoom, data, search/filter, selection, scroll position, and focus unless the behavior being demonstrated requires one of those to differ.
-- Wait for layout, images, and fonts to settle. For web-rendered VS Code fixtures, wait for `document.fonts.ready` and confirm relevant Codicons use the `codicon` font.
+- Wait for layout, images, and fonts to settle. For web-rendered VS Code fixtures, wait for `document.fonts.ready` and confirm relevant Codicons use the `codicon` font. In `@effect/ui` apps with `Case` definitions, capture `/__workbench/<Component>/<key>` for deterministic states.
 - Crop both source images to identical bounds around the affected UI while retaining enough context to identify the surface. Do not scale one side differently.
 - Preserve the original full screenshots and the individual Before and After crops next to the final composite.
 
