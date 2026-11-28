@@ -64,4 +64,4 @@ When a skill asks you to name the model or harness (for example in a comment att
 
 Store repository-specific skills in `.agents/skills/` as the canonical path. If Claude Code also needs them, point a `.claude/skills` symlink at `../.agents/skills` so the skill files live in one place.
 
-When a repository's canonical instructions live in `AGENTS.md`, add a one-line `CLAUDE.md` containing `@AGENTS.md` so Claude Code loads them automatically without duplicating rules.
+Keep repository instructions in `AGENTS.md`. Modern Claude Code (2.1.277+) reads `AGENTS.md` natively whenever no `CLAUDE.md` is present; add a `CLAUDE.md` containing `@AGENTS.md` only if you need Claude-specific overrides or older Claude Code support.
