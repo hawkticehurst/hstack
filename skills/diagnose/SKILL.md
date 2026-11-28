@@ -73,7 +73,7 @@ Before you fix anything, write the causal chain from trigger to symptom, each st
 
 1. **Find the seam.** A good seam exercises the bug the way it happens at the real call site. If the only test you could write is too shallow to reproduce it, do not write one that gives false confidence. Report the missing seam as a finding.
 2. **Write the test** from the minimal repro and watch it fail for the right reason.
-3. **Fix the root cause,** not the place the symptom shows up. Make one change, with no drive-by refactors.
+3. **Fix the root cause,** not the place the symptom shows up. Follow [build standards](../../docs/standards.md) and make one change, with no drive-by refactors.
 4. **Watch it pass.** Rerun the original, unminimized loop and the focused tests around the change.
 
 A **divergent fix** reverses a deliberate contract: A test that asserts the current behavior on purpose, a documented default, or a product decision. Do not edit that test to make it pass. Stop and ask the user. A fix that restores the intended behavior can proceed.

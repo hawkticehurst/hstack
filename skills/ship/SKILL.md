@@ -37,7 +37,7 @@ Add a `Ruling:` line for every decision you make on the user's behalf. Those lin
 ## Steps
 
 1. **Frame.** In your first message, state the goal in your own words, the smallest change you expect to meet it, and the check that will prove it is done: A concrete command, reproduction, or observation with a pass/fail result, not an activity. If you are on the default branch, create a branch that follows the repository's naming convention, for example `<user>/<topic>`.
-2. **Finish the change.** Make the smallest change that works. Fix the case that happened, not every case that could. For a bug, follow [diagnose](../diagnose/SKILL.md) to find the root cause first.
+2. **Finish the change.** Read [build standards](../../docs/standards.md) before writing code, and make the smallest change that works. Fix the case that happened, not every case that could. For a bug, follow [diagnose](../diagnose/SKILL.md) to find the root cause first.
 3. **Prove it.** Use the most direct evidence the change allows:
    - Reproduce the original failure, apply the fix, and watch the same reproduction pass.
    - Run the focused build, type check, and tests. Read the runner's summary: A run that selected zero tests proves nothing.

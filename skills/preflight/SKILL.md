@@ -7,7 +7,7 @@ user-invocable: true
 
 # preflight
 
-Review the current change locally, fix what holds up, and loop until it is ready for a PR. The [cpr](../cpr/SKILL.md) skill pushes only when a fresh `ready` record from this skill covers the exact change.
+Review the current change locally, fix what holds up, and loop until it is ready for a PR. The [cpr](../cpr/SKILL.md) skill pushes only when a fresh `ready` record from this skill covers the exact change. For the shape-deciding subset to apply *before* writing code, see [build standards](../../docs/standards.md).
 
 ## Arguments
 

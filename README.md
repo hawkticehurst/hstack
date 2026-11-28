@@ -76,7 +76,7 @@ After installing, remove any same-named copies from personal skill folders (`~/.
 
 - **One manifest.** [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json) is read by Copilot CLI, VS Code, Claude Code, and Codex. Pi discovers `skills/` from [`package.json`](package.json) without any manifest.
 - **One skill format.** Each skill is a folder with a `SKILL.md`. Manual-only skills set `disable-model-invocation: true`, plus a three-line `agents/openai.yaml` because Codex reads only that.
-- **Harness differences in one place.** Skills link to [docs/harnesses.md](docs/harnesses.md) for subagent tools, question tools, skill paths, and the headless fallback Pi uses for parallel reviewers.
+- **Harness differences in one place.** Skills link to [docs/harnesses.md](docs/harnesses.md) for subagent tools, question tools, skill paths, and the headless fallback Pi uses for parallel reviewers, and to [docs/standards.md](docs/standards.md) for the upfront build standards that pair with `preflight`.
 - **Bundled scripts are Node.** They run anywhere these harnesses run.
 
 ## The review record
